@@ -27,6 +27,9 @@ A porta SSH do convidado (padrão 2222) fica encaminhada apenas para
 127.0.0.1 no Android. O QEMU usa TCG por software, não KVM.
 EOF
 }
+case "${1:-help}" in
+ help) usage; exit 0 ;;
+esac
 [[ "${PREFIX:-}" == *com.termux/files/usr ]] || die "Execute no Termux nativo, não no Ubuntu/proot."
 [[ "$(uname -m)" == aarch64 ]] || die "Este protótipo requer Android ARM64."
 case "${1:-help}" in
@@ -97,5 +100,5 @@ case "${1:-help}" in
    [[ -f "$LOG" ]] || die "Log não encontrado: $LOG"
    tail -n 100 -f "$LOG"
    ;;
- *) usage ;;
+ *) usage; exit 2 ;;
 esac
