@@ -504,7 +504,12 @@ type CpuUsage = {
 let previousAndroidCpuTimes: {idle: number; total: number} | undefined
 
 function sampleAndroidCpuUsage(): number | undefined {
-	const cpus = os.cpus()
+	let cpus: ReturnType<typeof os.cpus>
+	try {
+		cpus = os.cpus()
+	} catch {
+		return undefined
+	}
 	if (cpus.length === 0) return undefined
 	const current = cpus.reduce(
 		(snapshot, cpu) => {
