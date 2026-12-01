@@ -60,6 +60,15 @@ if [[ "${UMBREL_USE_REAL_BACKEND:-0}" == "1" ]]; then
   fi
 
   (cd "$ROOT/packages/umbreld" && node --input-type=module -e "import.meta.resolve('arg')" >/dev/null 2>&1) || fail "O pacote 'arg' continua indisponível após a instalação. Verifique packages/umbreld/node_modules."
+
+  # npm 12 blocks native dependency lifecycle scripts by default. The file
+  # index requires better-sqlite3; approve only this pinned installed package
+  # (never --all), then compile it against Termux/Bionic with the local toolchain.
+  if ! (cd "$ROOT/packages/umbreld" && node --input-type=module -e "await import('better-sqlite3')" >/dev/null 2>&1); then
+    say "Preparando better-sqlite3 para Android/Termux (compilação nativa)..."
+    (cd "$ROOT/packages/umbreld" && npm install-scripts approve better-sqlite3 && CC=clang CXX=clang++ npm rebuild better-sqlite3 --foreground-scripts) || fail "Não foi possível compilar better-sqlite3 no Android/Termux. O indexador de Fotos/Arquivos permanecerá indisponível; consulte os erros de node-gyp acima."
+    (cd "$ROOT/packages/umbreld" && node --input-type=module -e "await import('better-sqlite3')" >/dev/null 2>&1) || fail "better-sqlite3 continua indisponível após a compilação no Termux."
+  fi
   say "Iniciando o backend ORIGINAL do Umbreld em modo Android..."
   # The mobile frontend runs as Vite on port 3000. Tell Umbreld to proxy
   # dashboard requests to it instead of looking for a bundled UI under
