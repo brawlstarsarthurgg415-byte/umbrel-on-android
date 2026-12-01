@@ -21,6 +21,15 @@ for bin in git jq openssl base64; do command -v "$bin" >/dev/null 2>&1 || fail "
 git -C "$ROOT" cat-file -e "$UMBREL_REF^{commit}" 2>/dev/null || fail "Referência Umbrel ausente: $UMBREL_REF"
 git -C "$MOBY_ROOT" cat-file -e "$MOBY_REF^{commit}" 2>/dev/null || fail "Referência Moby ausente: $MOBY_REF"
 
+# TEST-ONLY escape hatch: this branch is disposable and must never be merged
+# into a release branch. The normal verifier remains fail-closed by default.
+if [[ "${UMBREL_TEST_SKIP_SIGNATURE:-0}" == "1" ]]; then
+  [[ "$UMBREL_BRANCH" == test/* ]] || fail "O bypass de teste só é permitido em branches test/*."
+  say "AVISO: BYPASS DE ASSINATURA ATIVADO. Não use este modo em instalações reais."
+  say "Verificação de manifesto/assinatura/atestação ignorada somente para este teste."
+  exit 0
+fi
+
 TMP="$(mktemp -d)"
 cleanup(){ rm -rf "$TMP"; }
 trap cleanup EXIT
