@@ -497,6 +497,13 @@ compose() {
     "${compose_args[@]}"
 }
 
+# Refresh images before a Compose-backed update restarts the services.
+# Docker/Compose builds are intentionally not emulated by the Termux adapter.
+if [[ "$command" = "pull" ]]; then
+  compose "$app" pull
+  exit
+fi
+
 update_installed_apps() {
   local -r action="${1}"
   local -r app="${2}"
