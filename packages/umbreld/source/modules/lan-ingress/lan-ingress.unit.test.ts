@@ -1,4 +1,7 @@
 import http from 'node:http'
+import {mkdtemp, mkdir, rm, writeFile} from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import net from 'node:net'
 import {once} from 'node:events'
 
@@ -24,7 +27,7 @@ vi.mock('dockerode', () => ({
 	}),
 }))
 
-import LanIngress, {appAuthDashboardRedirect} from './lan-ingress.ts'
+import LanIngress, {appAuthDashboardRedirect, readTermuxAppBackend} from './lan-ingress.ts'
 
 describe('app gateway TCP readiness', () => {
 	function createIngress() {
@@ -312,5 +315,24 @@ describe('LAN ingress app targets', () => {
 		// Further failures during the cooldown do not start another Docker probe.
 		expect(internals.requestAppTargetRecovery(config)).toBeUndefined()
 		expect(resolveTarget).toHaveBeenCalledTimes(2)
+	})
+})
+
+describe('Termux Compose backend discovery', () => {
+	test.each(['proot', 'vm-lab'])('routes %s apps through host loopback', async (backend) => {
+		const root = await mkdtemp(path.join(os.tmpdir(), 'umbrel-compose-backend-'))
+		const previous = process.env.UMBREL_COMPOSE_DATA_DIR
+		process.env.UMBREL_COMPOSE_DATA_DIR = root
+		try {
+			const projectDirectory = path.join(root, 'projects', 'sample-app')
+			await mkdir(projectDirectory, {recursive: true})
+			await writeFile(path.join(projectDirectory, 'backend.json'), JSON.stringify({backend}))
+			expect(await readTermuxAppBackend('sample-app')).toBe(true)
+			expect(await readTermuxAppBackend('not-installed')).toBe(false)
+		} finally {
+			if (previous === undefined) delete process.env.UMBREL_COMPOSE_DATA_DIR
+			else process.env.UMBREL_COMPOSE_DATA_DIR = previous
+			await rm(root, {recursive: true, force: true})
+		}
 	})
 })
