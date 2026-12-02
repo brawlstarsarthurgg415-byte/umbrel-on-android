@@ -25,6 +25,7 @@ const SCRIPT = path.join(ROOT, 'platforms/android-termux/ui-dev.sh')
 const STATE = path.resolve(process.env.UMBREL_STATE_DIR || path.join(os.homedir(), '.local/state/umbrel-mobile'))
 const MOBY_ROOT = process.env.MOBY_ROOT || path.join(os.homedir(),'moby-for-umbrel-on-android')
 const ENGINE_ROOT = process.env.UMBREL_ENGINE_DATA_DIR || path.join(os.homedir(),'.local/share/termux-engine')
+process.env.UMBREL_ENGINE_DATA_DIR = ENGINE_ROOT
 const ENGINE_BIN = path.join(MOBY_ROOT,'dist/termux-engine')
 const ENGINE_PIDFILE = path.join(ENGINE_ROOT,'engine.pid')
 const LOG = path.join(STATE, 'umbrel.log')
