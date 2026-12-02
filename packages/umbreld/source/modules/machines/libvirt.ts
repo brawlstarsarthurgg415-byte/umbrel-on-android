@@ -341,6 +341,9 @@ export default class Libvirt {
 				await execa(qemu, ['--version'], {timeout: 10_000})
 				await execa(qemu, ['-machine', 'help'], {timeout: 10_000})
 				await execa(termuxBinary('qemu-img'), ['--version'], {timeout: 10_000})
+				// Do not advertise a usable VM runtime when UEFI firmware is missing;
+				// the bundled ARM64 guest catalogue requires these firmware files.
+				await this.firmware('arm64')
 				this.kvmAvailable = await probeTermuxKvm(qemu)
 				this.available = true
 				this.logger.log(
