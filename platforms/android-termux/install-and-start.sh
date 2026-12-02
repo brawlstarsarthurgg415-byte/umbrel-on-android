@@ -8,6 +8,7 @@ MOBY_BRANCH="android-termux"
 ROOT="${UMBREL_ROOT:-$HOME/umbrel-on-android}"
 MOBY_ROOT="${MOBY_ROOT:-$HOME/moby-for-umbrel-on-android}"
 ENGINE_ROOT="${UMBREL_ENGINE_DATA_DIR:-$HOME/.local/share/termux-engine}"
+COMPOSE_BIN="$MOBY_ROOT/dist/termux-compose"
 ENGINE_ADDR="127.0.0.1:2375"
 ENGINE_PID=""
 TMP=""
@@ -106,6 +107,7 @@ while IFS= read -r RELEASE_JSON; do
         (.protectedPaths | type == "array") and
         (.files["umbrel-android-termux.tar.gz"] | type == "string" and test("^[a-f0-9]{64}$")) and
         (.files["termux-engine-android-arm64"] | type == "string" and test("^[a-f0-9]{64}$")) and
+        (.files["termux-compose-android-arm64"] | type == "string" and test("^[a-f0-9]{64}$")) and
         (.tests | type == "array")
       ) and
       (
@@ -125,6 +127,7 @@ done < <(jq -c '.[] | select(.draft == false and .prerelease == false and (.tag_
 say "Baixando o código-fonte completo da versão selecionada e o motor ARM64 já compilado..."
 download_asset "$SELECTED/release.json" umbrel-android-termux.tar.gz "$SELECTED/umbrel-android-termux.tar.gz" || fail "Arquivo do Umbrel ausente na publicação."
 download_asset "$SELECTED/release.json" termux-engine-android-arm64 "$SELECTED/termux-engine-android-arm64" || fail "Binário ARM64 ausente na publicação."
+download_asset "$SELECTED/release.json" termux-compose-android-arm64 "$SELECTED/termux-compose-android-arm64" || fail "Termux Compose ARM64 ausente na publicação."
 download_asset "$SELECTED/release.json" SHA256SUMS "$SELECTED/SHA256SUMS" || fail "Lista de checksums ausente na publicação."
 
 (
@@ -133,9 +136,11 @@ download_asset "$SELECTED/release.json" SHA256SUMS "$SELECTED/SHA256SUMS" || fai
 ) || fail "O checksum SHA-256 do pacote não confere."
 EXPECTED_UMBREL="$(jq -r '.files["umbrel-android-termux.tar.gz"]' "$SELECTED/manifest.json")"
 EXPECTED_ENGINE="$(jq -r '.files["termux-engine-android-arm64"]' "$SELECTED/manifest.json")"
+EXPECTED_COMPOSE="$(jq -r '.files["termux-compose-android-arm64"]' "$SELECTED/manifest.json")"
 ACTUAL_UMBREL="$(sha256sum "$SELECTED/umbrel-android-termux.tar.gz" | awk '{print $1}')"
 ACTUAL_ENGINE="$(sha256sum "$SELECTED/termux-engine-android-arm64" | awk '{print $1}')"
-[[ "$ACTUAL_UMBREL" == "$EXPECTED_UMBREL" && "$ACTUAL_ENGINE" == "$EXPECTED_ENGINE" ]] || fail "Os arquivos não correspondem ao manifesto assinado."
+ACTUAL_COMPOSE="$(sha256sum "$SELECTED/termux-compose-android-arm64" | awk '{print $1}')"
+[[ "$ACTUAL_UMBREL" == "$EXPECTED_UMBREL" && "$ACTUAL_ENGINE" == "$EXPECTED_ENGINE" && "$ACTUAL_COMPOSE" == "$EXPECTED_COMPOSE" ]] || fail "Os arquivos não correspondem ao manifesto assinado."
 
 say "Conferindo os caminhos do arquivo antes de extrair..."
 while IFS= read -r ENTRY; do
@@ -159,8 +164,11 @@ cmp -s "$TMP/bootstrap-key.der" "$TMP/archive-key.der" || fail "Rotação da cha
 mv "$STAGE/umbrel" "$ROOT"
 mkdir -p "$MOBY_ROOT/dist" "$ENGINE_ROOT"
 ELF_MACHINE="$(od -An -t x1 -j18 -N2 "$SELECTED/termux-engine-android-arm64" | tr -d '[:space:]')"
-[[ "$ELF_MACHINE" == "b700" ]] || fail "O motor publicado não é ELF AArch64."
+COMPOSE_ELF_MACHINE="$(od -An -t x1 -j18 -N2 "$SELECTED/termux-compose-android-arm64" | tr -d '[:space:]')"
+[[ "$ELF_MACHINE" == "b700" && "$COMPOSE_ELF_MACHINE" == "b700" ]] || fail "O motor/Compose publicado não é ELF AArch64."
 install -m 0755 "$SELECTED/termux-engine-android-arm64" "$MOBY_ROOT/dist/termux-engine"
+install -m 0755 "$SELECTED/termux-compose-android-arm64" "$COMPOSE_BIN"
+export UMBREL_ROOT="$ROOT" MOBY_ROOT UMBREL_ENGINE_DATA_DIR="$ENGINE_ROOT"
 printf '%s\n' "$TAG" > "$ROOT/platforms/android-termux/installed-package-release.txt"
 printf '%s\n' "$(jq -r '.umbrelCommit' "$SELECTED/manifest.json")" > "$ROOT/platforms/android-termux/installed-umbrel-commit.txt"
 printf '%s\n' "$(jq -r '.mobyCommit' "$SELECTED/manifest.json")" > "$ROOT/platforms/android-termux/installed-moby-commit.txt"
