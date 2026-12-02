@@ -1261,7 +1261,7 @@ export default class Machines {
 			termuxLimits: isAndroidTermux
 				? {
 						guestArchitecture: 'arm64' as const,
-						acceleration: 'tcg' as const,
+						acceleration: this.#libvirt.kvmAvailable ? ('kvm' as const) : ('tcg' as const),
 						maxCores: TERMUX_VM_MAX_CORES,
 						minMemoryMb: TERMUX_VM_MIN_MEMORY_MB,
 						maxMemoryMb: TERMUX_VM_MAX_MEMORY_MB,
