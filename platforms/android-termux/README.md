@@ -172,3 +172,8 @@ Para o servidor original, use o comando `umbrel` do instalador. Não inicie duas
 6. Testes de falha/rollback no próprio Termux, incluindo pouco espaço, processo morto e interrupção durante atualização.
 
 Veja [COMPATIBILITY.md](COMPATIBILITY.md) e [MOBY_INTEGRATION.md](MOBY_INTEGRATION.md) para os detalhes técnicos.
+
+
+### VM Lab (guest Linux compartilhado)
+
+O supervisor inicial do VM Lab fica em `platforms/android-termux/vm-lab/`. Ele gerencia um único guest Linux ARM64 persistente via QEMU, com Docker API encaminhada somente para `127.0.0.1`. O guest precisa ser preparado previamente com Docker Engine; o supervisor não instala o sistema operacional nem habilita automaticamente todos os apps Docker. Consulte `vm-lab/README.md` e não trate a VM como pronta até `vm-lab status` mostrar a API Docker respondendo.
