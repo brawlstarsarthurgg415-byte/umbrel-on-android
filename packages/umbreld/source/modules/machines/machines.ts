@@ -1148,6 +1148,11 @@ export default class Machines {
 		this.#imagesDirectory = nodePath.join(umbreld.dataDirectory, 'machine-images')
 		this.#osImages = builtinMachinesCatalog.images
 			.filter((image) => image.arch === hostArchitecture())
+			.filter(
+				(image) =>
+					!isAndroidTermux ||
+					(image.platformProfile === 'modern-arm64' && image.windows?.installer !== 'windows-11'),
+			)
 			.map(({url, ...image}) => ({...image, sourceUrl: url, state: 'available' as const}))
 	}
 
@@ -1248,6 +1253,17 @@ export default class Machines {
 				: 'Hardware virtualization is unavailable. Machines will use software emulation and run significantly slower.',
 			portRange: {start: MACHINES_PORT_MIN, end: MACHINES_PORT_MAX},
 			guestHostAddress: MACHINE_GUEST_HOST_ADDRESS,
+			termuxLimits: isAndroidTermux
+				? {
+						guestArchitecture: 'arm64' as const,
+						acceleration: 'tcg' as const,
+						maxCores: TERMUX_VM_MAX_CORES,
+						minMemoryMb: TERMUX_VM_MIN_MEMORY_MB,
+						maxMemoryMb: TERMUX_VM_MAX_MEMORY_MB,
+						tpm: false as const,
+						bridgedNetworking: false as const,
+					}
+				: undefined,
 			// Whether machines can join the LAN directly, and if not, why not
 			lanBridge: await this.#lanBridge.availability().catch((error) => {
 				this.logger.error('Failed to check whether machines can join the LAN', error)
