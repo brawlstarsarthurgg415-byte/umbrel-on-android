@@ -4,12 +4,12 @@
 set -Eeuo pipefail
 
 REPOSITORY="https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android.git"
-SOURCE_COMMIT="4bc0ac2ee677f53f596cbe69cbe94a4af9ae4921"
-TEST_ROOT="$HOME/umbrel-on-android-vm-test"
-TEST_STATE="$HOME/.local/state/umbrel-vm-test"
-TEST_DATA="$HOME/umbrel-data-vm-test"
-TEST_MOBY="$HOME/moby-for-umbrel-on-android-vm-test"
-TEST_ENGINE="$HOME/.local/share/termux-engine-vm-test"
+SOURCE_COMMIT="5dadf7199ec2530482e2892a1f2d0fb453297f17"
+TEST_ROOT="$HOME/umbrel-on-android-vm-pr6-test"
+TEST_STATE="$HOME/.local/state/umbrel-vm-pr6-test"
+TEST_DATA="$HOME/umbrel-data-vm-pr6-test"
+TEST_MOBY="$HOME/moby-for-umbrel-on-android-vm-pr6-test"
+TEST_ENGINE="$HOME/.local/share/termux-engine-vm-pr6-test"
 
 say() { printf '\n[Umbrel VM test] %s\n' "$*"; }
 fail() { printf '\n[ERRO] %s\n' "$*" >&2; exit 1; }
@@ -91,9 +91,9 @@ export MOBY_ROOT="$TEST_MOBY"
 export UMBREL_ENGINE_DATA_DIR="$TEST_ENGINE"
 export UMBREL_STATE_DIR="$TEST_STATE"
 export UMBREL_DATA_DIR="$TEST_DATA"
-export UMBREL_UI_PORT=3100
-export UMBREL_API_PORT=3101
-export UMBREL_CONTROL_PORT=3031
+export UMBREL_UI_PORT=3110
+export UMBREL_API_PORT=3111
+export UMBREL_CONTROL_PORT=3041
 export UMBREL_ANDROID_TERMUX=1
 export UMBREL_DISABLE_COMPOSE_RUNTIME=1
 
