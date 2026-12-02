@@ -1162,7 +1162,8 @@ export default class Machines {
 			.filter((image) => image.arch === hostArchitecture())
 			.filter(
 				(image) =>
-					!isAndroidTermux || (image.platformProfile === 'modern-arm64' && image.windows?.installer !== 'windows-11'),
+					!isAndroidTermux ||
+					(image.platformProfile === 'modern-arm64' && image.platform === 'linux' && image.familyId !== 'android'),
 			)
 			.map(({url, ...image}) => ({...image, sourceUrl: url, state: 'available' as const}))
 	}
