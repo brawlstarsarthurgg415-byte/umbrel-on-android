@@ -11,6 +11,15 @@ import net from 'node:net'
 import {randomBytes} from 'node:crypto'
 import {isPidEntry, formatPidFile} from './runtime/process-utils.mjs'
 
+// Android/Termux may launch the supervisor from a GUI or shortcut with a
+// reduced environment. Always expose Termux's own executables to child
+// processes (Git, QEMU, curl, etc.) before starting Umbreld.
+if (process.env.PREFIX) {
+  const termuxBin = path.join(process.env.PREFIX, 'bin')
+  const existingPath = (process.env.PATH || '').split(path.delimiter).filter(Boolean)
+  if (!existingPath.includes(termuxBin)) process.env.PATH = [termuxBin, ...existingPath].join(path.delimiter)
+}
+
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
 const SCRIPT = path.join(ROOT, 'platforms/android-termux/ui-dev.sh')
 const STATE = path.join(os.homedir(), '.local/state/umbrel-mobile')
