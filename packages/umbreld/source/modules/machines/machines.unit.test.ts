@@ -11,7 +11,11 @@ import type Umbreld from '../../index.ts'
 
 import type {MachineDefinition} from './domain.ts'
 import MachineStore from './machine-store.ts'
-import Machines, {assertTermuxVmResources, FIRST_BOOT_SETUP_TIMEOUT_MS} from './machines.ts'
+import Machines, {
+	assertTermuxVmResourceChanges,
+	assertTermuxVmResources,
+	FIRST_BOOT_SETUP_TIMEOUT_MS,
+} from './machines.ts'
 
 const roots: string[] = []
 let machines: Machines | undefined
@@ -63,6 +67,15 @@ describe('Termux VM resource limits', () => {
 		['arm64', 2, 256, '[termux-vm-memory-limit]'],
 	] as const)('rejects %s/%s/%s with %s', (arch, cores, memoryMb, error) => {
 		expect(() => assertTermuxVmResources(arch, cores, memoryMb, true)).toThrow(error)
+	})
+
+	test('allows legacy over-budget machines to reduce one resource at a time', () => {
+		expect(() => assertTermuxVmResourceChanges('arm64', {cores: 4}, true)).not.toThrow()
+		expect(() => assertTermuxVmResourceChanges('arm64', {memoryMb: 2_048}, true)).not.toThrow()
+		expect(() => assertTermuxVmResourceChanges('arm64', {cores: 8}, true)).toThrow('[termux-vm-cpu-limit]')
+		expect(() => assertTermuxVmResourceChanges('arm64', {memoryMb: 3_072}, true)).toThrow(
+			'[termux-vm-memory-limit]',
+		)
 	})
 
 	test('does not change the Linux host limits', () => {
