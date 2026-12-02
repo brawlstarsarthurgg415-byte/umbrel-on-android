@@ -1,84 +1,78 @@
 # Integração Umbrel Android ↔ Moby Termux
 
-Este documento define a integração entre o projeto principal `umbrel-on-android`
-e o fork auxiliar `moby-for-umbrel-on-android`.
+Este documento descreve a arquitetura híbrida em desenvolvimento entre o
+repositório Umbrel e o fork auxiliar Moby. O fork é um backend de execução; o
+produto continua sendo a interface e o ciclo de vida originais do Umbrel.
 
-## Objetivo do produto
+## Repositórios
 
-O produto final é uma experiência Umbrel utilizável no Android/Termux. O fork
-Moby é uma dependência de execução experimental, não o produto final e não deve
-ser apresentado como Docker Engine completo.
+- Umbrel: https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android
+- Moby: https://github.com/brawlstarsarthurgg415-byte/moby-for-umbrel-on-android
+- Branch Moby de integração em validação: `feature/hybrid-vm-lab-integration`
 
-## Repositórios e branches
+## Arquitetura de execução
 
-- Umbrel: https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android/tree/android-termux
-- Moby: https://github.com/brawlstarsarthurgg415-byte/moby-for-umbrel-on-android/tree/android-termux
+1. **Componentes nativos Termux**: binários/scripts Android compatíveis executam
+   diretamente no Termux, sem PRoot ou VM.
+2. **Compose PRoot**: projetos que usam apenas o subconjunto compatível continuam
+   no host via PRoot. Isso compartilha o kernel Android e não é isolamento.
+3. **VM Lab compartilhado**: se algum serviço de um projeto Compose exige kernel
+   Linux, recursos completos de Docker Compose ou funcionalidades não suportadas
+   pelo runner local, o projeto inteiro é encaminhado para um único guest Debian
+   ARM64. Isso preserva DNS e dependências entre serviços.
+4. **Docker no guest**: o guest recebe Docker Engine e Docker Compose via
+   cloud-init. O daemon não roda diretamente no Android.
+5. **App Gateway**: o app gateway do Umbrel usa loopback para apps PRoot. Para
+   apps VM Lab, o Compose injeta a publicação de `APP_PORT` no serviço indicado
+   por `APP_HOST`, e QEMU encaminha essa porta para `127.0.0.1` no telefone.
+6. **Termux/Android**: continua sendo o host real, com os limites de permissões,
+   armazenamento e ciclo de vida do Android.
 
-## Arquitetura-alvo
+## Limites de segurança e compatibilidade
 
-1. **Umbrel UI**: preservar a interface original e servi-la localmente no Android.
-2. **Umbrel Android platform provider**: substituir integrações de host indisponíveis
-   (systemd, D-Bus do host, power control, lsblk/mount, cgroups e métricas Linux).
-3. **Umbrel service/app adapter**: traduzir somente o subconjunto de operações de
-   aplicativos que o backend consegue executar e reportar status reais.
-4. **Moby Termux compatibility runtime**: baixar imagens OCI ARM64, preparar rootfs,
-   expor volumes e iniciar processos Linux compatíveis por PRoot.
-5. **Termux/Android**: kernel e sandbox reais do aparelho.
+- PRoot não cria namespaces, cgroups ou uma fronteira de isolamento. Um processo
+  PRoot continua sendo um processo da aplicação Termux.
+- VM Lab fornece kernel Linux dentro do guest, mas QEMU continua executando com
+  o UID do Termux. Não equivale a uma VM hospedada com isolamento de hypervisor
+  privilegiado.
+- Em Android sem root/KVM, QEMU usa TCG (emulação por software); desempenho,
+  consumo de RAM, aquecimento e bateria precisam ser medidos no aparelho.
+- Dispositivos físicos Android não são passados ao guest; serviços que pedem
+  `devices:` são recusados.
+- Bind mounts do VM Lab precisam estar dentro do HOME compartilhado do Termux.
+- Portas publicadas precisam ser mapeamentos numéricos explícitos, com porta de
+  host acima de 1023. O encaminhamento é loopback-only; ranges e portas
+  dinâmicas não são aceitos.
+- `network_mode: host` não representa a rede do Android e é recusado.
+- Um projeto Compose é roteado como unidade quando precisa do VM Lab. Não
+  dividimos dependências entre PRoot e Docker guest porque isso quebraria DNS,
+  redes e ordem de inicialização. Componentes nativos declarados separadamente
+  ainda podem ser gerenciados pelo supervisor nativo do Umbrel.
 
-## Limite de segurança e compatibilidade
+## Estado de integração
 
-PRoot não cria namespaces, cgroups, rede bridge, mounts privilegiados ou uma
-fronteira de isolamento. Um processo executado por PRoot continua sendo um
-processo da aplicação Termux, com permissões do usuário do app. Nunca chamar
-esses processos de containers isolados.
+- O PR #6 do Umbrel contém o início do runtime híbrido e a integração com o
+  Moby Termux, mas ainda não prova um boot real no S23+.
+- O fork Moby possui uma branch de integração que combina o supervisor VM Lab,
+  provisionamento Debian/Docker e encaminhamento do Compose híbrido. Essa branch
+  ainda precisa passar CI e revisão antes de ser a versão fixada pelo pacote.
+- O Umbrel exporta `UMBREL_ENGINE_DATA_DIR` e `UMBREL_COMPOSE_DATA_DIR` para
+  que o supervisor, o app gateway e o adaptador compartilhem os mesmos diretórios.
+- O erro de `chown` do diretório Tor é evitado no provider Android, que não
+  tenta executar `sudo chown` no armazenamento privado do Termux.
+- O proxy de desenvolvimento usa a porta UI configurada, evitando o alvo fixo
+  3000 nos testes isolados.
 
-O dispositivo de referência confirmou falha na criação de user/mount/PID
-namespaces sem root. O teste direto confirmou que PRoot consegue executar o
-shell do Termux com `PROOT_NO_SECCOMP=1` e bind gravável; isso ainda não prova
-que uma imagem OCI Linux completa ou um aplicativo Umbrel funcione.
+## Critérios antes de habilitar apps em produção
 
-## Contrato de integração
+1. CI Moby e Umbrel sem falhas.
+2. No S23+: primeiro boot e provisionamento do guest; Docker Compose funcional.
+3. Teste de app simples em PRoot e app com recursos de kernel no VM Lab.
+4. Confirmar `APP_HOST/APP_PORT`, acesso pelo App Gateway, WebSocket e uploads.
+5. Confirmar persistência de bind mounts, volumes Docker e estado após reinício.
+6. Testar shutdown/recovery, interrupção de rede, Android encerrando processos,
+   espaço livre, RAM e temperatura.
+7. Só habilitar no catálogo os apps que passaram seus testes específicos.
 
-Até existir uma API Docker suficientemente compatível, Umbrel não deve apontar
-`dockerode` nem o socket Docker original para um shim incompleto. A integração
-deve usar um adapter explícito com operações e capacidades declaradas:
-
-- `checkCapabilities()`: informa capacidades disponíveis e ausentes.
-- `pullImage(image, platform)`: apenas OCI images suportadas, priorizando
-  `linux/arm64`.
-- `startService(spec)`: inicia processo via PRoot, sem alegar isolamento.
-- `stopService(id)`: encerra o processo/grupo e confirma o encerramento.
-- `getServiceStatus(id)`: retorna estado observado, nunca inferido.
-- `getServiceLogs(id)`: entrega logs persistentes.
-- `unsupportedFeatures`: lista recursos recusados, como privileged, devices,
-  host mounts, Docker socket, network bridge, cgroups e dependências de systemd.
-
-Cada operação deve retornar erro explícito quando não suportada. Não converter
-falha de preparação em sucesso parcial.
-
-## Ordem de implementação
-
-1. Estabilizar o runner PRoot e o supervisor no Moby; testar no Android real.
-2. Fazer o Compose validar todos os serviços antes de iniciar qualquer um.
-3. Criar testes de integração com uma imagem OCI ARM64 mínima, volumes e logs.
-4. Implementar o adapter no Umbrel sem alterar o comportamento upstream Linux.
-5. Adaptar os módulos Umbrel de métricas, armazenamento, rede e ciclo de vida.
-6. Iniciar backend Umbrel e UI local; testar instalação, reinício e persistência.
-7. Só depois avaliar quais apps do catálogo podem ser habilitados individualmente.
-
-## Estado atual
-
-- A camada Android do Umbrel ainda é inicial; não inicia o umbrelOS completo.
-- O Moby fork contém parser Compose, OCI pull/rootfs, runner PRoot e supervisor,
-  mas não é Docker Engine completo nem oferece Docker API compatível.
-- O teste PRoot feito no S23+ comprovou execução do shell Termux e escrita em
-  bind com `PROOT_NO_SECCOMP=1`; o teste de imagem OCI real continua pendente.
-- A integração Umbrel ↔ Moby descrita aqui é um contrato de trabalho, ainda não
-  uma integração funcional concluída.
-
-## Critério para declarar o primeiro marco funcional
-
-O marco só será considerado concluído quando o aparelho conseguir, de forma
-repetível: baixar uma imagem OCI ARM64 conhecida, montar um volume persistente,
-executar um serviço de teste, consultar seu estado, ler logs, pará-lo e iniciá-lo
-novamente; depois, o Umbrel backend deve usar o adapter e servir a UI local.
+Não declarar o catálogo inteiro compatível: cada app pode exigir kernel,
+arquitetura, dispositivos, portas ou volumes diferentes.
