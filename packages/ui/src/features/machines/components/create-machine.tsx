@@ -81,9 +81,18 @@ export default function CreateMachine() {
 
 	// RAM bounds: 1GB → (host total − reserved)
 	const reservedBytes = hostReservedMemoryBytes(memoryData)
-	const maxMemoryGb = memoryData
+	const hostMaxMemoryGb = memoryData
 		? Math.max(MIN_MEMORY_GB, Math.floor((memoryData.size - reservedBytes) / 1e9))
 		: undefined
+	const maxMemoryGb =
+		hostMaxMemoryGb === undefined
+			? capabilities?.termuxLimits
+				? capabilities.termuxLimits.maxMemoryMb / 1_024
+				: undefined
+			: Math.min(
+					hostMaxMemoryGb,
+					capabilities?.termuxLimits ? capabilities.termuxLimits.maxMemoryMb / 1_024 : Number.POSITIVE_INFINITY,
+				)
 
 	const [name, setName] = useState<string | null>(null)
 	const [editingName, setEditingName] = useState(false)
@@ -170,7 +179,10 @@ export default function CreateMachine() {
 		.slice(0, 20)
 	const username = usernameInput ?? defaultUsername
 
-	const maxCores = Math.max(1, threads || DEFAULT_CORES)
+	const maxCores = Math.min(
+		Math.max(1, threads || DEFAULT_CORES),
+		capabilities?.termuxLimits?.maxCores ?? Number.POSITIVE_INFINITY,
+	)
 	const minCores = Math.min(profile.minCores, maxCores)
 	const effectiveCores = Math.min(Math.max(cores, minCores), maxCores)
 	const effectiveMaxMemoryGb = maxMemoryGb ?? DEFAULT_MEMORY_GB
