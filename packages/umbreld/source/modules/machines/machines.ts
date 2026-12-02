@@ -80,17 +80,12 @@ export function assertTermuxVmResourceChanges(
 ) {
 	if (!termux || (cores === undefined && memoryMb === undefined)) return
 	if (arch !== 'arm64') throw new Error('[termux-vm-arm64-only]')
-	if (
-		cores !== undefined &&
-		(!Number.isInteger(cores) || cores < 1 || cores > TERMUX_VM_MAX_CORES)
-	) {
+	if (cores !== undefined && (!Number.isInteger(cores) || cores < 1 || cores > TERMUX_VM_MAX_CORES)) {
 		throw new Error(`[termux-vm-cpu-limit] Termux QEMU supports 1-${TERMUX_VM_MAX_CORES} software-emulated vCPUs`)
 	}
 	if (
 		memoryMb !== undefined &&
-		(!Number.isFinite(memoryMb) ||
-			memoryMb < TERMUX_VM_MIN_MEMORY_MB ||
-			memoryMb > TERMUX_VM_MAX_MEMORY_MB)
+		(!Number.isFinite(memoryMb) || memoryMb < TERMUX_VM_MIN_MEMORY_MB || memoryMb > TERMUX_VM_MAX_MEMORY_MB)
 	) {
 		throw new Error(
 			`[termux-vm-memory-limit] Termux VM memory must be ${TERMUX_VM_MIN_MEMORY_MB}-${TERMUX_VM_MAX_MEMORY_MB} MB`,
@@ -1167,8 +1162,7 @@ export default class Machines {
 			.filter((image) => image.arch === hostArchitecture())
 			.filter(
 				(image) =>
-					!isAndroidTermux ||
-					(image.platformProfile === 'modern-arm64' && image.windows?.installer !== 'windows-11'),
+					!isAndroidTermux || (image.platformProfile === 'modern-arm64' && image.windows?.installer !== 'windows-11'),
 			)
 			.map(({url, ...image}) => ({...image, sourceUrl: url, state: 'available' as const}))
 	}
@@ -2381,7 +2375,9 @@ export default class Machines {
 				throw new Error('[machine-windows-username-invalid]')
 			}
 			if (isAndroidTermux && sourceImage.windows?.installer === 'windows-11') {
-				throw new Error('[termux-vm-tpm-unsupported] Windows 11 requires TPM/Secure Boot, which Termux QEMU does not provide')
+				throw new Error(
+					'[termux-vm-tpm-unsupported] Windows 11 requires TPM/Secure Boot, which Termux QEMU does not provide',
+				)
 			}
 			const requiresLicenseKey =
 				sourceImage.windows?.installer === 'windows-xp' || sourceImage.windows?.installer === 'windows-98'
