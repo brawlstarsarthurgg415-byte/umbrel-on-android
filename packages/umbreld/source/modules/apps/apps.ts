@@ -984,7 +984,9 @@ export default class Apps {
 		this.logger.log(`Installing app ${appId}`)
 		const {appTemplatePath, manifest} = await this.#readCompatibleAppTemplate(appId)
 		if (isAndroidTermux && !manifest.runtimeComponents?.length && !isAndroidTermuxCompose) {
-			throw new Error(`App '${appId}' is not yet compatible with Android Termux (no native runtime manifest or enabled Compose runtime)`)
+			throw new Error(
+				`App '${appId}' is not yet compatible with Android Termux (no native runtime manifest or enabled Compose runtime)`,
+			)
 		}
 		// Machine port forwards and app ports share the host namespace. Check
 		// the canonical machine definitions before installing so a later app

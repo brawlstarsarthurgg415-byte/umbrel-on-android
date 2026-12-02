@@ -12,8 +12,7 @@ export const isAndroidTermux =
 
 // Compose compatibility is opt-in. The installer sets this only after the
 // signed termux-compose binary and its docker CLI shim are present on PATH.
-export const isAndroidTermuxCompose =
-	isAndroidTermux && process.env.UMBREL_ANDROID_COMPOSE_RUNTIME === '1'
+export const isAndroidTermuxCompose = isAndroidTermux && process.env.UMBREL_ANDROID_COMPOSE_RUNTIME === '1'
 
 export const androidTermuxCapabilities = Object.freeze({
 	originalUmbreldServer: true,
