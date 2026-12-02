@@ -2,7 +2,9 @@ import {fileURLToPath} from 'node:url'
 import {dirname, join} from 'node:path'
 
 import {$} from 'execa'
+import fse from 'fs-extra'
 
+import {isAndroidTermuxCompose} from '../../../platforms/android-termux.ts'
 import type Umbreld from '../../../index.ts'
 
 export default async function appScript(
@@ -21,6 +23,17 @@ export default async function appScript(
 	const currentFilename = fileURLToPath(import.meta.url)
 	const currentDirname = dirname(currentFilename)
 	const scriptPath = join(currentDirname, 'app-script')
+	// The shared QEMU guest can only read files exported through the dedicated
+	// Umbrel data share. Copy the stock Compose fragments there instead of
+	// exposing the whole Umbreld installation or the Termux home to the guest.
+	let dockerFragmentsDir = currentDirname
+	if (isAndroidTermuxCompose) {
+		dockerFragmentsDir = join(umbreld.dataDirectory, '.umbrel-runtime', 'docker-fragments')
+		await fse.ensureDir(dockerFragmentsDir)
+		for (const filename of ['docker-compose.app_gateway.yml', 'docker-compose.tor.yml', 'docker-compose.common.yml', 'tor-entrypoint.sh']) {
+			await fse.copyFile(join(currentDirname, filename), join(dockerFragmentsDir, filename))
+		}
+	}
 	// Allow repo to be unset, needed if the repo hasn't been pulled yet after a mmigration
 	// or a 3rd party app had it's repo uninstalled.
 	let SCRIPT_APP_REPO_DIR = ''
@@ -32,7 +45,8 @@ export default async function appScript(
 		stdio: inheritStdio ? 'inherit' : 'pipe',
 		env: {
 			SCRIPT_UMBREL_ROOT: umbreld.dataDirectory,
-			SCRIPT_DOCKER_FRAGMENTS: currentDirname,
+			UMBREL_DATA_DIR: umbreld.dataDirectory,
+			SCRIPT_DOCKER_FRAGMENTS: dockerFragmentsDir,
 			SCRIPT_APP_REPO_DIR,
 			SCRIPT_APP_DATA_ROOTS: JSON.stringify(dataRoots),
 			BITCOIN_NETWORK: 'mainnet', // Needed for legacy reasons otherwise the Bitcoin app fails to start

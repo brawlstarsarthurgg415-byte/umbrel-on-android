@@ -46,6 +46,34 @@ describe('AndroidTermuxRuntimeSupervisor', () => {
 		expect(supervisor.list('test-app')).toHaveLength(0)
 	})
 
+	it('waits for a QEMU/native process to actually exit before reporting it stopped', async () => {
+		temporaryDirectory = await mkdtemp(nodePath.join(os.tmpdir(), 'umbrel-runtime-'))
+		const appDirectory = nodePath.join(temporaryDirectory, 'app')
+		const dataDirectory = nodePath.join(temporaryDirectory, 'app-data')
+		await mkdir(appDirectory)
+		const entrypoint = nodePath.join(appDirectory, 'stubborn.mjs')
+		await writeFile(
+			entrypoint,
+			"#!/usr/bin/env node\\nprocess.on('SIGTERM', () => {})\\nsetInterval(() => {}, 1000)\\n",
+		)
+		await chmod(entrypoint, 0o755)
+
+		supervisor = new AndroidTermuxRuntimeSupervisor()
+		const component = AppRuntimeComponentSchema.parse({
+			id: 'stubborn',
+			runtime: 'native-termux',
+			entrypoint: './stubborn.mjs',
+		})
+		const started = await supervisor.start({appId: 'test-app', appDirectory, dataDirectory, component})
+		const pid = started.pid
+		expect(pid).toBeTypeOf('number')
+
+		const stopped = await supervisor.stop('test-app', 'stubborn', 50)
+		expect(stopped.state).toBe('stopped')
+		expect(supervisor.list('test-app')).toHaveLength(0)
+		expect(() => process.kill(pid!, 0)).toThrow()
+	})
+
 	it('reports unavailable optional runtimes without disabling native components', async () => {
 		temporaryDirectory = await mkdtemp(nodePath.join(os.tmpdir(), 'umbrel-runtime-'))
 		supervisor = new AndroidTermuxRuntimeSupervisor()

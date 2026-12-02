@@ -287,12 +287,33 @@ export default class AndroidTermuxRuntimeSupervisor {
 			return status
 		}
 
+		const waitForExit = (timeoutMs: number) => {
+			if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true)
+			return new Promise<boolean>((resolve) => {
+				const onExit = () => {
+					clearTimeout(timeout)
+					resolve(true)
+				}
+				const timeout = setTimeout(() => {
+					child.removeListener('exit', onExit)
+					resolve(false)
+				}, Math.max(1, timeoutMs))
+				child.once('exit', onExit)
+			})
+		}
+
 		child.kill('SIGTERM')
-		await Promise.race([
-			new Promise<void>((resolve) => child.once('exit', () => resolve())),
-			new Promise<void>((resolve) => setTimeout(resolve, gracePeriodMs)),
-		])
-		if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+		let exited = await waitForExit(gracePeriodMs)
+		if (!exited && child.exitCode === null && child.signalCode === null) {
+			child.kill('SIGKILL')
+			exited = await waitForExit(Math.max(1_000, gracePeriodMs))
+		}
+		if (!exited && child.exitCode === null && child.signalCode === null) {
+			status.state = 'error'
+			status.error = 'Process did not exit after SIGTERM and SIGKILL; its runtime record and data were retained'
+			throw new Error(`[runtime-stop-timeout] ${appId}/${componentId} is still running; refusing to report it as stopped`)
+		}
+
 		this.#processes.delete(key)
 		status.state = 'stopped'
 		return status

@@ -24,7 +24,7 @@ say "Atualizando os índices de pacotes..."
 pkg update -y
 
 say "Instalando ferramentas necessárias para iniciar a interface..."
-pkg install -y nodejs-lts git curl jq openssl-tool rsync coreutils tar gawk proot yq gettext x11-repo
+pkg install -y nodejs-lts git curl jq openssl-tool rsync coreutils tar gawk proot yq gettext x11-repo openssh
 
 # QEMU é opcional para abrir o painel. A arquitetura ARM64 é preferida;
 # QEMU user-mode serve apenas para processos linux/amd64, não para outro kernel.
