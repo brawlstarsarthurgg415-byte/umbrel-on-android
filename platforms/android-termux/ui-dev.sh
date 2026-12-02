@@ -68,7 +68,7 @@ if [[ "${UMBREL_USE_REAL_BACKEND:-0}" == "1" ]]; then
   # dashboard requests to it instead of looking for a bundled UI under
   # packages/umbreld/ui (the source UI lives in packages/ui).
   COMPOSE_RUNTIME=0
-  if [[ -x "$PREFIX/bin/termux-compose" && -x "$HOME/.local/share/umbrel-termux/bin/docker" ]]; then
+  if [[ "${UMBREL_DISABLE_COMPOSE_RUNTIME:-0}" != "1" && -x "$PREFIX/bin/termux-compose" && -x "$HOME/.local/share/umbrel-termux/bin/docker" ]]; then
     export PATH="$HOME/.local/share/umbrel-termux/bin:$PATH"
     COMPOSE_RUNTIME=1
     say "Termux Compose binary and Docker CLI shim detected; compatible app manifests may be enabled."
