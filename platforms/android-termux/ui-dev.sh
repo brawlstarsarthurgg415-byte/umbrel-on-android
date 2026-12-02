@@ -75,7 +75,7 @@ if [[ "${UMBREL_USE_REAL_BACKEND:-0}" == "1" ]]; then
   else
     say "Termux Compose runtime is not installed; Docker-only apps remain disabled."
   fi
-  UMBREL_ANDROID_TERMUX=1 UMBREL_ANDROID_COMPOSE_RUNTIME="$COMPOSE_RUNTIME" UMBREL_UI_PROXY="http://127.0.0.1:3000" npm run start --prefix "$ROOT/packages/umbreld" -- \
+  UMBREL_ANDROID_TERMUX=1 UMBREL_ANDROID_COMPOSE_RUNTIME="$COMPOSE_RUNTIME" UMBREL_UI_PROXY="http://127.0.0.1:${UI_PORT}" npm run start --prefix "$ROOT/packages/umbreld" -- \
     --data-directory "${UMBREL_DATA_DIR:-$HOME/umbrel-data}" --port "$API_PORT" --log-level verbose &
   API_PID=$!
   READY=0
