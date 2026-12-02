@@ -65,66 +65,48 @@ async function probeTermuxKvm(qemu: string) {
 		.catch(() => false)
 	if (!deviceAvailable) return false
 
-	return new Promise<boolean>((resolve) => {
-		let settled = false
-		let startupTimer: NodeJS.Timeout | undefined
-		let forceKillTimer: NodeJS.Timeout | undefined
-		const child = spawn(
-			qemu,
-			[
-				'-machine',
-				'virt,accel=kvm',
-				'-cpu',
-				'host',
-				'-m',
-				'128',
-				'-nodefaults',
-				'-display',
-				'none',
-				'-serial',
-				'none',
-				'-monitor',
-				'none',
-				'-S',
-			],
-			{stdio: 'ignore', env: process.env},
-		)
-		const finish = (available: boolean) => {
-			if (settled) return
-			settled = true
-			if (startupTimer) clearTimeout(startupTimer)
-			if (available) {
-				try {
-					child.kill('SIGTERM')
-				} catch {
-					// The short-lived probe may already have exited.
-				}
-				forceKillTimer = setTimeout(() => {
-					if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-				}, 1_000)
-				child.once('exit', () => {
-					if (forceKillTimer) clearTimeout(forceKillTimer)
-				})
-			}
-			resolve(available)
-		}
-		child.once('error', () => finish(false))
-		child.once('exit', () => finish(false))
-		startupTimer = setTimeout(() => finish(true), 350)
+	const child = spawn(
+		qemu,
+		[
+			'-machine',
+			'virt,accel=kvm',
+			'-cpu',
+			'host',
+			'-m',
+			'128',
+			'-nodefaults',
+			'-display',
+			'none',
+			'-serial',
+			'none',
+			'-monitor',
+			'none',
+			'-S',
+		],
+		{stdio: 'ignore', env: process.env},
+	)
+	const exited = new Promise<void>((resolve) => {
+		child.once('error', resolve)
+		child.once('exit', resolve)
 	})
-}
+	const initialized = await Promise.race([exited.then(() => false), setTimeout(350).then(() => true)])
+	if (!initialized) return false
 
-// A process is not stopped merely because a signal was sent. Keep its PID
-// record and runtime files until /proc confirms that QEMU has actually exited;
-// otherwise a later start could reuse the same disk while the old VM is alive.
-export async function waitForTermuxPidExit(isAlive: () => Promise<boolean>, timeoutMs: number, intervalMs = 250) {
-	const deadline = Date.now() + Math.max(0, timeoutMs)
-	while (await isAlive()) {
-		const remaining = deadline - Date.now()
-		if (remaining <= 0) return false
-		await setTimeout(Math.min(intervalMs, remaining))
+	try {
+		child.kill('SIGTERM')
+	} catch {
+		return false
 	}
-	return true
+	let stopped = await Promise.race([exited.then(() => true), setTimeout(1_000).then(() => false)])
+	if (!stopped) {
+		try {
+			child.kill('SIGKILL')
+		} catch {
+			return false
+		}
+		stopped = await Promise.race([exited.then(() => true), setTimeout(1_000).then(() => false)])
+	}
+	return stopped
 }
 const LAN_INTERFACE_WAIT_MS = 30_000
 const MANAGED_DOCKER_USER_RULE_TARGET = ['-m', 'comment', '--comment', 'umbrel-machines', '-j', 'ACCEPT']
