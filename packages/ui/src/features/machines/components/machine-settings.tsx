@@ -42,7 +42,7 @@ import {
 	MIN_MEMORY_GB,
 } from '@/features/machines/constants'
 import {useMachineActions} from '@/features/machines/hooks/use-machine-actions'
-import {useMachine, useMachines} from '@/features/machines/hooks/use-machines'
+import {useMachine, useMachineCapabilities, useMachines} from '@/features/machines/hooks/use-machines'
 import {machineSettingsRequireShutdown} from '@/features/machines/settings'
 import type {Machine} from '@/features/machines/types'
 import {createBrowserUuid} from '@/features/machines/utils'
@@ -57,6 +57,7 @@ export default function MachineSettings() {
 	const navigate = useNavigate()
 	const {machineId} = useParams<{machineId: string}>()
 	const {machine, isLoading} = useMachine(machineId)
+	const {capabilities} = useMachineCapabilities()
 	const {machines} = useMachines()
 	const {updateSettings, stop} = useMachineActions()
 	const {threads} = useCpu()
@@ -104,10 +105,18 @@ export default function MachineSettings() {
 	const usbChanged = usbKeys(usbDevices) !== usbKeys(machine.usbDevices)
 
 	// Never below the machine's current allocation so its value stays selectable
-	const maxCores = Math.max(1, threads || DEFAULT_CORES, machine.cores)
+	const termuxMaxCores = capabilities?.termuxLimits?.maxCores ?? Number.POSITIVE_INFINITY
+	const maxCores = Math.max(1, machine.cores, Math.min(threads || DEFAULT_CORES, termuxMaxCores))
 	const reservedBytes = hostReservedMemoryBytes(memory)
 	const computedMaxMemoryGb = memory?.size ? Math.floor((memory.size - reservedBytes) / 1e9) : DEFAULT_MEMORY_GB
-	const maxMemoryGb = Math.max(MIN_MEMORY_GB, machine.memoryGb, computedMaxMemoryGb)
+	const termuxMaxMemoryGb = capabilities?.termuxLimits
+		? capabilities.termuxLimits.maxMemoryMb / 1_024
+		: Number.POSITIVE_INFINITY
+	const maxMemoryGb = Math.max(
+		MIN_MEMORY_GB,
+		machine.memoryGb,
+		Math.min(computedMaxMemoryGb, termuxMaxMemoryGb),
+	)
 
 	// Validation
 	const nameEmpty = trimmedName === ''
@@ -180,8 +189,8 @@ export default function MachineSettings() {
 			await updateSettings({
 				id: machine.id,
 				name: trimmedName,
-				cores,
-				...(!hasFixedMemory && {memoryGb}),
+				...(cores !== machine.cores && {cores}),
+				...(!hasFixedMemory && memoryGb !== machine.memoryGb && {memoryGb}),
 				diskSizeGb: Math.round(diskValue),
 				...(machine.osId === 'custom' ? {firmware, diskBus} : {}),
 				portForwards,
