@@ -73,8 +73,13 @@ export const TERMUX_VM_MAX_CORES = 4
 export const TERMUX_VM_MIN_MEMORY_MB = 512
 export const TERMUX_VM_MAX_MEMORY_MB = 2_048
 
-function assertTermuxVmResources(arch: MachineArchitecture, cores: number, memoryMb: number) {
-	if (!isAndroidTermux) return
+export function assertTermuxVmResources(
+	arch: MachineArchitecture,
+	cores: number,
+	memoryMb: number,
+	termux = isAndroidTermux,
+) {
+	if (!termux) return
 	if (arch !== 'arm64') throw new Error('[termux-vm-arm64-only]')
 	if (!Number.isInteger(cores) || cores < 1 || cores > TERMUX_VM_MAX_CORES) {
 		throw new Error(`[termux-vm-cpu-limit] Termux QEMU supports 1-${TERMUX_VM_MAX_CORES} software-emulated vCPUs`)
