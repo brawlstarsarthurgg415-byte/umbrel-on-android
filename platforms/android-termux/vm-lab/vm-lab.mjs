@@ -9,7 +9,7 @@
  */
 import {spawn} from 'node:child_process'
 import {constants} from 'node:fs'
-import {access, mkdir, open, readFile, realpath, rename, writeFile} from 'node:fs/promises'
+import {access, mkdir, open, readFile, realpath, rename, unlink, writeFile} from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -21,6 +21,7 @@ const ROOT = path.resolve(process.env.UMBREL_VM_LAB_HOME || path.join(HOME, '.lo
 const CONFIG = path.resolve(process.env.UMBREL_VM_LAB_CONFIG || path.join(HOME, '.config/umbrel/vm-lab.json'))
 const STATE = path.join(ROOT, 'state.json')
 const LOG = path.join(ROOT, 'qemu.log')
+const QMP = path.join(ROOT, 'qmp.sock')
 const MAX_MEMORY_MIB = 2048
 const MAX_CPUS = 4
 
@@ -123,6 +124,7 @@ async function start() {
     '-netdev', 'user,id=net0,hostfwd=tcp:127.0.0.1:' + config.hostPort + '-:' + config.guestPort,
     '-device', 'virtio-net-device,netdev=net0',
     '-nographic', '-monitor', 'none',
+    '-qmp', 'unix:' + QMP + ',server=on,wait=off',
     '-serial', 'file:' + LOG
   ]
   const child = spawn(binary, args, {stdio: ['ignore', log.fd, log.fd], detached: true, shell: false, env: process.env})
@@ -132,7 +134,7 @@ async function start() {
     child.once('error', reject)
   })
   child.unref()
-  const state = {pid: child.pid, disk: config.disk, firmware: config.firmware, hostPort: config.hostPort, guestPort: config.guestPort, cpus: config.cpus, memoryMiB: config.memoryMiB, startedAt: new Date().toISOString()}
+  const state = {pid: child.pid, disk: config.disk, firmware: config.firmware, qmp: QMP, hostPort: config.hostPort, guestPort: config.guestPort, cpus: config.cpus, memoryMiB: config.memoryMiB, startedAt: new Date().toISOString()}
   await writeState(state)
   await delay(900)
   if (!(await processMatches(state))) fail('QEMU encerrou durante a inicialização. Consulte ' + LOG)
@@ -140,19 +142,59 @@ async function start() {
   say('Docker API será acessível somente em 127.0.0.1:' + config.hostPort + ' quando o daemon do guest responder.')
   say('Use status para confirmar a prontidão. Log serial: ' + LOG)
 }
+async function requestGuestShutdown(socketPath) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection(socketPath)
+    let buffer = ''
+    let capabilitiesSent = false
+    let shutdownSent = false
+    const timeout = setTimeout(() => { socket.destroy(); resolve(false) }, 2500)
+    socket.on('connect', () => {})
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString('utf8')
+      const lines = buffer.split('\\r\\n')
+      buffer = lines.pop() || ''
+      for (const line of lines) {
+        let message
+        try { message = JSON.parse(line) } catch { continue }
+        if (message.QMP && !capabilitiesSent) {
+          capabilitiesSent = true
+          socket.write(JSON.stringify({execute: 'qmp_capabilities', id: 'vm-lab-capabilities'}) + '\\r\\n')
+        } else if (message.id === 'vm-lab-capabilities' && !shutdownSent) {
+          shutdownSent = true
+          socket.write(JSON.stringify({execute: 'system_powerdown', id: 'vm-lab-powerdown'}) + '\\r\\n')
+        } else if (message.id === 'vm-lab-powerdown') {
+          clearTimeout(timeout)
+          socket.end()
+          resolve(!message.error)
+        }
+      }
+    })
+    socket.on('error', () => { clearTimeout(timeout); resolve(false) })
+  })
+}
 async function stop() {
   const state = await readState()
   if (!(await processMatches(state))) {
     say('Nenhum processo VM Lab correspondente está ativo.')
     return
   }
-  try { process.kill(state.pid, 'SIGTERM') } catch {}
-  for (let i = 0; i < 80 && await processMatches(state); i++) await delay(250)
+  // Ask the guest OS to shut down first so Docker can flush its state and the
+  // filesystem can unmount cleanly. Signals are only the fallback.
+  const requested = state.qmp ? await requestGuestShutdown(state.qmp) : false
+  if (requested) say('Desligamento ACPI solicitado ao Linux guest; aguardando...')
+  for (let i = 0; i < 120 && await processMatches(state); i++) await delay(250)
+  if (await processMatches(state)) {
+    say('O guest não encerrou pelo ACPI; enviando SIGTERM ao QEMU.')
+    try { process.kill(state.pid, 'SIGTERM') } catch {}
+    for (let i = 0; i < 40 && await processMatches(state); i++) await delay(250)
+  }
   if (await processMatches(state)) {
     try { process.kill(state.pid, 'SIGKILL') } catch {}
     for (let i = 0; i < 20 && await processMatches(state); i++) await delay(250)
   }
   if (await processMatches(state)) fail('QEMU não confirmou encerramento; estado e disco foram preservados.')
+  await unlink(QMP).catch(() => {})
   say('VM Lab parada; disco persistente preservado.')
 }
 async function doctor() {
