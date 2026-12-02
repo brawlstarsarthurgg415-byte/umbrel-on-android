@@ -10,10 +10,16 @@ export const isAndroidTermux =
 	process.env.UMBREL_ANDROID_TERMUX === '1' ||
 	(Boolean(process.env.PREFIX?.includes('com.termux')) && process.env.ANDROID_ROOT !== undefined)
 
+// Compose compatibility is opt-in. The installer sets this only after the
+// signed termux-compose binary and its docker CLI shim are present on PATH.
+export const isAndroidTermuxCompose =
+	isAndroidTermux && process.env.UMBREL_ANDROID_COMPOSE_RUNTIME === '1'
+
 export const androidTermuxCapabilities = Object.freeze({
 	originalUmbreldServer: true,
 	originalTrpcRouter: true,
 	androidNativeProcessSupervisor: true,
+	termuxComposeRuntime: isAndroidTermuxCompose,
 	systemd: false,
 	hostDbusSystemd: false,
 	dockerEngine: false,
