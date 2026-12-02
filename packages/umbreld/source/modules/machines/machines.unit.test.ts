@@ -11,7 +11,7 @@ import type Umbreld from '../../index.ts'
 
 import type {MachineDefinition} from './domain.ts'
 import MachineStore from './machine-store.ts'
-import Machines, {FIRST_BOOT_SETUP_TIMEOUT_MS} from './machines.ts'
+import Machines, {assertTermuxVmResources, FIRST_BOOT_SETUP_TIMEOUT_MS} from './machines.ts'
 
 const roots: string[] = []
 let machines: Machines | undefined
@@ -49,6 +49,26 @@ function definition(id: string, token: string): MachineDefinition {
 		portForwards: [],
 	}
 }
+
+describe('Termux VM resource limits', () => {
+	test('accepts conservative ARM64 software-emulated guests', () => {
+		expect(() => assertTermuxVmResources('arm64', 2, 1_024, true)).not.toThrow()
+		expect(() => assertTermuxVmResources('arm64', 4, 2_048, true)).not.toThrow()
+	})
+
+	test.each([
+		['amd64', 2, 1_024, '[termux-vm-arm64-only]'],
+		['arm64', 5, 1_024, '[termux-vm-cpu-limit]'],
+		['arm64', 2, 2_560, '[termux-vm-memory-limit]'],
+		['arm64', 2, 256, '[termux-vm-memory-limit]'],
+	] as const)('rejects %s/%s/%s with %s', (arch, cores, memoryMb, error) => {
+		expect(() => assertTermuxVmResources(arch, cores, memoryMb, true)).toThrow(error)
+	})
+
+	test('does not change the Linux host limits', () => {
+		expect(() => assertTermuxVmResources('amd64', 32, 65_536, false)).not.toThrow()
+	})
+})
 
 describe('Machines first-boot completion', () => {
 	test('keeps manual first-boot setup ready for the interactive installer', async () => {
