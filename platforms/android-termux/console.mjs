@@ -326,6 +326,7 @@ function help() {
   line('  backup          Fazer backup local completo e verificado')
   line('  rollback [pasta] Restaurar o último backup (ou o indicado)')
   line('  reset CONFIRMAR  Fazer backup e reinstalar do zero')
+  line('  vm-lab <doctor|start|status|stop> Gerenciar o guest Linux compartilhado')
   line('  stop / desligar Encerrar Umbrel')
   line('  help / ajuda    Mostrar comandos')
   line('  sair / exit     Encerrar o Umbrel e fechar o console')
@@ -421,6 +422,20 @@ const controlServer=http.createServer((req,res)=>{
 await new Promise((resolve,reject)=>{controlServer.once('error',reject);controlServer.listen(CONTROL_PORT,'127.0.0.1',resolve)})
 line('[controle] Canal local de atualização ativo em 127.0.0.1:'+CONTROL_PORT+'.')
 
+async function runVmLab(action='status') {
+  if(!['doctor','start','status','stop'].includes(action)) {
+    line('[VM Lab] Uso: vm-lab doctor|start|status|stop')
+    return
+  }
+  const script=path.join(ROOT,'platforms/android-termux/vm-lab/vm-lab.mjs')
+  const proc=spawn(process.execPath,[script,action],{cwd:ROOT,stdio:'inherit',env:process.env,shell:false})
+  const code=await new Promise((resolve,reject)=>{
+    proc.once('error',reject)
+    proc.once('exit',(value,signal)=>resolve(value??(signal?128:1)))
+  })
+  if(code!==0) throw new Error('VM Lab terminou com código '+code)
+}
+
 async function runCommand(input) {
   const [cmd,...args]=input.trim().split(/\s+/)
   switch((cmd||'').toLowerCase()){
@@ -433,6 +448,7 @@ async function runCommand(input) {
     case 'backup': case 'backup-now': return createLocalBackup()
     case 'rollback': case 'restore': return rollbackLocalBackup(args.join(' ')||undefined)
     case 'reset': return resetInstallation(args[0])
+    case 'vm-lab': case 'vmlab': return runVmLab(args[0]||'status')
     case 'stop': case 'desligar': return stop()
     case 'help': case 'ajuda': return help()
     case 'sair': case 'exit': case 'quit': await stop(); stopping=true; return
