@@ -64,7 +64,15 @@ if [[ "${UMBREL_USE_REAL_BACKEND:-0}" == "1" ]]; then
   # The mobile frontend runs as Vite on port 3000. Tell Umbreld to proxy
   # dashboard requests to it instead of looking for a bundled UI under
   # packages/umbreld/ui (the source UI lives in packages/ui).
-  UMBREL_ANDROID_TERMUX=1 UMBREL_UI_PROXY="http://127.0.0.1:3000" npm run start --prefix "$ROOT/packages/umbreld" -- \
+  COMPOSE_RUNTIME=0
+  if [[ -x "$PREFIX/bin/termux-compose" && -x "$HOME/.local/share/umbrel-termux/bin/docker" ]]; then
+    export PATH="$HOME/.local/share/umbrel-termux/bin:$PATH"
+    COMPOSE_RUNTIME=1
+    say "Termux Compose binary and Docker CLI shim detected; compatible app manifests may be enabled."
+  else
+    say "Termux Compose runtime is not installed; Docker-only apps remain disabled."
+  fi
+  UMBREL_ANDROID_TERMUX=1 UMBREL_ANDROID_COMPOSE_RUNTIME="$COMPOSE_RUNTIME" UMBREL_UI_PROXY="http://127.0.0.1:3000" npm run start --prefix "$ROOT/packages/umbreld" -- \
     --data-directory "${UMBREL_DATA_DIR:-$HOME/umbrel-data}" --port "$API_PORT" --log-level verbose &
   API_PID=$!
   READY=0
