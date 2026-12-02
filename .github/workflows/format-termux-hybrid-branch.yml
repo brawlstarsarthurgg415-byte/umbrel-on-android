@@ -41,7 +41,7 @@ jobs:
       - name: Install formatter dependencies
         run: npm install --ignore-scripts --no-audit --no-fund --prefix packages/umbreld
 
-      - name: Format Android hybrid files
+      - name: Format Umbreld hybrid runtime files
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -52,8 +52,7 @@ jobs:
             packages/umbreld/source/modules/machines/machine-network.ts \
             packages/umbreld/source/modules/machines/machines.ts \
             packages/umbreld/source/modules/machines/machines.unit.test.ts \
-            packages/umbreld/source/platforms/android-termux.ts \
-            packages/ui/src/features/machines/components/create-machine.tsx \
+            packages/umbreld/source/platforms/android-termux.ts
 
       - name: Commit formatting changes
         shell: bash
@@ -68,8 +67,7 @@ jobs:
             packages/umbreld/source/modules/machines/machine-network.ts \
             packages/umbreld/source/modules/machines/machines.ts \
             packages/umbreld/source/modules/machines/machines.unit.test.ts \
-            packages/umbreld/source/platforms/android-termux.ts \
-            packages/ui/src/features/machines/components/create-machine.tsx \
+            packages/umbreld/source/platforms/android-termux.ts
           if ! git diff --cached --quiet; then
             git commit -m "style(android): format hybrid runtime changes"
             git push origin HEAD:feature/termux-hybrid-app-runtime
