@@ -23,7 +23,7 @@ CI verde comprova apenas os testes executados no runner Linux; não comprova com
 - Termux atualizado, executado nativamente (não dentro do Ubuntu/PRoot).
 - ARM64 / `aarch64`.
 - Espaço livre para o pacote, dependências Node e dados persistentes.
-- Conexão de internet durante a instalação inicial. O Node.js e o motor ARM64 são fornecidos pelo instalador/pacote CI; Git e Go não são necessários no telefone.
+- Conexão de internet durante a instalação inicial. O Node.js e o motor ARM64 são fornecidos pelo instalador/pacote CI. O instalador também inclui Git porque a verificação de atualização do Umbrel consulta o commit local.
 
 ## Instalação
 
@@ -123,6 +123,16 @@ Snapshots locais ficam em `~/.local/share/umbrel-termux/backups`; `LATEST` apont
 Rollback preserva o estado anterior em uma pasta `.before-rollback-<data>`. Reset arquiva a instalação anterior e baixa novamente o pacote assinado, preservando o backup e os dados antigos. Nenhum backup local protege contra falha física do armazenamento ou remoção manual dos próprios snapshots; mantenha cópias externas dos dados importantes.
 
 ## Diagnóstico e desenvolvimento
+
+Para verificar especificamente se o telefone tem o runtime necessário para iniciar máquinas ARM64 (QEMU, qemu-img, TCG, VNC, UEFI, memória e espaço), execute no Termux nativo:
+
+```sh
+bash platforms/android-termux/machines-doctor.sh
+```
+
+O script é somente leitura: não instala pacotes, não altera configurações e não inicia uma VM. Ele salva o relatório em `$TMPDIR` e tenta copiá-lo para a área de transferência com `termux-clipboard-set`. Envie o relatório completo para análise antes de tentar instalar um sistema convidado.
+
+O diagnóstico geral continua disponível:
 
 ```sh
 bash platforms/android-termux/doctor.sh

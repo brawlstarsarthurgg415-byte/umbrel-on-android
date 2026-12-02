@@ -270,11 +270,14 @@ export default class Apps {
 				this.logger.error(`Failed to start app environment`, error)
 			}
 		}
-		try {
-			// Set permissions for tor data directory
-			await $`sudo chown -R 1000:1000 ${this.#umbreld.dataDirectory}/tor`
-		} catch (error) {
-			this.logger.error(`Failed to set permissions for Tor data directory`, error)
+		if (!isAndroidTermux) {
+			try {
+				// Android's app sandbox has no sudo/root. Termux-created files
+				// already belong to the Termux UID, so skip host-only chown.
+				await $`sudo chown -R 1000:1000 ${this.#umbreld.dataDirectory}/tor`
+			} catch (error) {
+				this.logger.error(`Failed to set permissions for Tor data directory`, error)
+			}
 		}
 		environmentStarted()
 

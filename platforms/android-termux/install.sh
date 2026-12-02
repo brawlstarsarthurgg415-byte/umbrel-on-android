@@ -18,17 +18,17 @@ say "Atualizando os índices de pacotes..."
 pkg update -y
 
 say "Instalando ferramentas necessárias para iniciar a interface..."
-pkg install -y nodejs-lts git curl jq openssl-tool rsync coreutils tar gawk proot
+pkg install -y nodejs-lts git curl jq openssl-tool rsync coreutils tar gawk proot x11-repo
 
 # QEMU não é necessário para abrir o painel. Tente instalá-lo separadamente:
 # se algum pacote não estiver disponível no mirror atual, a instalação base
 # continua e o Umbrel pode ser testado sem máquinas virtuais.
 if [[ "${UMBREL_SKIP_QEMU_INSTALL:-0}" != "1" ]]; then
   say "Tentando instalar suporte QEMU opcional..."
-  if pkg install -y qemu-system-aarch64-headless qemu-system-x86-64-headless qemu-utils; then
-    say "Pacotes QEMU instalados."
+  if pkg install -y qemu-system-aarch64-headless qemu-utils ovmf; then
+    say "Pacotes QEMU ARM64, qemu-img e firmware UEFI instalados."
   else
-    say "AVISO: QEMU não foi instalado neste mirror. O painel e o backend ainda podem ser testados; componentes qemu-vm ficarão indisponíveis."
+    say "AVISO: QEMU/OVMF não foram instalados neste mirror. O painel ainda abre, mas Máquinas ficará indisponível."
   fi
 else
   say "QEMU ignorado por UMBREL_SKIP_QEMU_INSTALL=1."
