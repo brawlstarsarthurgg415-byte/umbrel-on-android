@@ -1,0 +1,8 @@
+{
+  "disk": "/data/data/com.termux/files/home/vm-lab/linux-arm64.qcow2",
+  "firmware": "/data/data/com.termux/files/usr/share/qemu/edk2-aarch64-code.fd",
+  "cpus": 2,
+  "memoryMiB": 1536,
+  "hostDockerPort": 2375,
+  "guestDockerPort": 2375
+}
