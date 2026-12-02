@@ -4,12 +4,12 @@
 set -Eeuo pipefail
 
 REPOSITORY="https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android.git"
-SOURCE_COMMIT="4bc0ac2ee677f53f596cbe69cbe94a4af9ae4921"
-TEST_ROOT="$HOME/umbrel-on-android-vm-test"
-TEST_STATE="$HOME/.local/state/umbrel-vm-test"
-TEST_DATA="$HOME/umbrel-data-vm-test"
-TEST_MOBY="$HOME/moby-for-umbrel-on-android-vm-test"
-TEST_ENGINE="$HOME/.local/share/termux-engine-vm-test"
+SOURCE_COMMIT="5dadf7199ec2530482e2892a1f2d0fb453297f17"
+TEST_ROOT="$HOME/umbrel-on-android-vm-pr6-test"
+TEST_STATE="$HOME/.local/state/umbrel-vm-pr6-test"
+TEST_DATA="$HOME/umbrel-data-vm-pr6-test"
+TEST_MOBY="$HOME/moby-for-umbrel-on-android-vm-pr6-test"
+TEST_ENGINE="$HOME/.local/share/termux-engine-vm-pr6-test"
 
 say() { printf '\n[Umbrel VM test] %s\n' "$*"; }
 fail() { printf '\n[ERRO] %s\n' "$*" >&2; exit 1; }
@@ -62,8 +62,11 @@ VARS_FIRMWARE="$(find_firmware vars)" || fail "Firmware UEFI ARM64 (VARS) não e
 say "QEMU: $(qemu-system-aarch64 --version | head -n 1)"
 say "UEFI: $CODE_FIRMWARE"
 
-AVAILABLE_MB="$(df -Pm "$HOME" | awk 'NR==2 {print $4}')"
-if [[ "${AVAILABLE_MB:-0}" =~ ^[0-9]+$ ]] && (( AVAILABLE_MB < 4500 )); then
+# Termux toybox df does not support GNU -P/-m flags. -k is portable and
+# reports 1 KiB blocks; divide available blocks by 1024 to get MiB.
+AVAILABLE_MB="$(df -k "$HOME" | awk 'END {if (NF >= 4 && $4 ~ /^[0-9]+$/) print int($4 / 1024)}')"
+[[ "${AVAILABLE_MB:-}" =~ ^[0-9]+$ ]] || fail "Não foi possível ler o espaço livre com df -k no Termux."
+if (( AVAILABLE_MB < 4500 )); then
   fail "Há apenas ${AVAILABLE_MB} MB livres. Libere pelo menos 4.5 GB antes de instalar as dependências da interface."
 fi
 
@@ -88,9 +91,9 @@ export MOBY_ROOT="$TEST_MOBY"
 export UMBREL_ENGINE_DATA_DIR="$TEST_ENGINE"
 export UMBREL_STATE_DIR="$TEST_STATE"
 export UMBREL_DATA_DIR="$TEST_DATA"
-export UMBREL_UI_PORT=3100
-export UMBREL_API_PORT=3101
-export UMBREL_CONTROL_PORT=3031
+export UMBREL_UI_PORT=3110
+export UMBREL_API_PORT=3111
+export UMBREL_CONTROL_PORT=3041
 export UMBREL_ANDROID_TERMUX=1
 export UMBREL_DISABLE_COMPOSE_RUNTIME=1
 
