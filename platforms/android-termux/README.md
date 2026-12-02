@@ -35,6 +35,20 @@ curl -fsSL https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-o
 
 O instalador usa `UMBREL_BRANCH` (por padrão, `android-termux`; para testar este PR, defina `UMBREL_BRANCH=feature/android-termux-machines-safe-updater`) e `MOBY_BRANCH=android-termux`. Ele baixa um release compacto, verifica a assinatura Ed25519, o manifesto, os commits, os testes, os hashes e a arquitetura ARM64; extrai o código e instala o motor pré-compilado pelo GitHub Actions. Não clona repositórios nem baixa histórico Git. Depois instala as dependências da plataforma e cria o comando `umbrel`. As dependências Node do backend e da UI são instaladas no primeiro arranque.
 
+## Testar o aplicativo Machines / VMs sem mexer na instalação existente
+
+No Termux nativo, cole este comando:
+
+```sh
+curl -fsSL "https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/7e1119e0693c7d4a95079fdc956e7f943c4dbc6b/platforms/android-termux/test-vm-app.sh" | bash
+```
+
+O lançador baixa um checkout separado e usa outras pastas para código, estado, logs, banco de dados e motor. Ele usa as portas 3100 (interface), 3101 (API) e 3031 (controle), sem substituir nem atualizar o comando Umbrel já instalado. O primeiro arranque instala as dependências Node do backend/UI e pode levar alguns minutos e usar vários GB de armazenamento. Para sair, digite `sair`.
+
+Abra `http://127.0.0.1:3100` no navegador do próprio telefone e procure **Machines / Máquinas**. O backend só anuncia o runtime se encontrar QEMU ARM64, qemu-img e firmware UEFI ARM64. Se ele aparecer, faça o primeiro teste com uma imagem Linux ARM64 pequena (por exemplo, Alpine Linux Server), 1 vCPU e 512 MB de RAM. O QEMU usa TCG quando o Android não permite KVM; isso pode ser mais lento que uma VM em computador.
+
+Este teste cobre o aplicativo original de VMs e o caminho QEMU. **Não habilita o VM-Lab compartilhado nem promete compatibilidade dos apps Docker do catálogo.** O teste de boot final ainda precisa ser feito no aparelho.
+
 ### Primeiro teste da versão em desenvolvimento (sem mexer na instalação anterior)
 
 Para testar o branch de desenvolvimento em pastas separadas, sem sobrescrever uma instalação anterior, cole no Termux nativo:
