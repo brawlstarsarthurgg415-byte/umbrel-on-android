@@ -8,6 +8,8 @@ say() { printf '\n[Umbrel Android] %s\n' "$*"; }
 fail() { printf '\n[ERRO] %s\n' "$*" >&2; exit 1; }
 
 [[ "${PREFIX:-}" == *com.termux* ]] || fail "Execute no Termux nativo, não dentro do Ubuntu/PRoot."
+# Preserve Termux executables even when launched by an Android shortcut/GUI.
+export PATH="$PREFIX/bin:$PATH"
 command -v node >/dev/null 2>&1 || fail "Node.js não instalado. Execute platforms/android-termux/install.sh."
 command -v npm >/dev/null 2>&1 || fail "npm não encontrado."
 
