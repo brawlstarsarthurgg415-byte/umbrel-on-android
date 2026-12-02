@@ -1,0 +1,27 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -Eeuo pipefail
+
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+COMPOSE_BIN="${UMBREL_TERMUX_COMPOSE_BIN:-$PREFIX/bin/termux-compose}"
+DATA_DIR="${UMBREL_ENGINE_DATA_DIR:-$HOME/.local/share/termux-engine}"
+
+[[ -x "$COMPOSE_BIN" ]] || {
+  echo "[UmbrelTermux] termux-compose is not installed; reinstall the signed runtime package." >&2
+  exit 127
+}
+
+if [[ "${1:-}" == "compose" ]]; then
+  shift
+  exec "$COMPOSE_BIN" --data "$DATA_DIR" "$@"
+fi
+
+case "${1:-}" in
+  --version|-v|version)
+    echo "Docker CLI compatibility shim for UmbrelTermux (Compose subset; not Docker Engine)"
+    exit 0
+    ;;
+  *)
+    echo "[UmbrelTermux] Only 'docker compose' is supported by the Termux app runtime. Requested: ${1:-<empty>}" >&2
+    exit 125
+    ;;
+esac

@@ -2,7 +2,7 @@
 
 ## Current state
 
-The original Machines module is not a standalone QEMU command wrapper. The Termux branch now has a direct ARM64 QEMU/TCG path for machine start, QMP control, process state, and qemu-img disk operations. It does not provide the normal libvirt daemon or Linux host networking stack.
+The original Machines module is not a standalone QEMU command wrapper. The Termux branch has a direct ARM64 QEMU path for machine start, QMP control, process state, and qemu-img disk operations. At startup it probes whether `/dev/kvm` is both present and usable by launching a short-lived KVM test guest; if that test fails, it falls back to TCG. It does not provide the normal libvirt daemon or Linux host networking stack.
 
 The direct Termux path attaches QEMU user-mode networking per guest. Therefore `reconcileNetwork()` must return early on Termux rather than entering the Linux-only `virsh net-create` path. This avoids the reported `ENOENT: virsh` failure without pretending that Android can create a Linux bridge.
 
@@ -16,7 +16,7 @@ AOSP documents Cuttlefish ARM64 artifacts as an ARM64-only phone image ZIP paire
 
 ## Required implementation sequence
 
-1. The branch already has an explicit QEMU ARM64/TCG capability probe and a direct start/stop/pause/resume path.
+1. The branch probes QEMU ARM64 and attempts a real KVM initialization test. It selects KVM only when that test succeeds; otherwise it selects TCG. Start/stop/pause/resume use QMP and confirmed process exit.
 2. The Termux network reconciliation path now skips libvirt and relies on QEMU user-mode networking per guest; bridged LAN and DHCP lease management remain unsupported.
 3. Continue validating persistent process recovery, QMP lifecycle, guest display/console, disk operations and Android background execution.
 4. Keep unsupported features explicit: bridged LAN, host USB passthrough, TPM, live snapshots and guest DHCP leases.

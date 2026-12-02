@@ -116,7 +116,9 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/dist"
           go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/dist/termux-engine-android-arm64" ./cmd/termux-engine
+          go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/dist/termux-compose-android-arm64" ./cmd/termux-compose
           readelf -h "$GITHUB_WORKSPACE/dist/termux-engine-android-arm64" | grep -q "Machine:.*AArch64"
+          readelf -h "$GITHUB_WORKSPACE/dist/termux-compose-android-arm64" | grep -q "Machine:.*AArch64"
 
       - name: Create compact package manifest
         id: package
@@ -142,6 +144,7 @@ jobs:
           PROTECTED_JSON="$(jq -c '.protectedPaths' "$BRANCH_MANIFEST")"
           UMBREL_HASH="$(sha256sum dist/umbrel-android-termux.tar.gz | cut -d' ' -f1)"
           ENGINE_HASH="$(sha256sum dist/termux-engine-android-arm64 | cut -d' ' -f1)"
+          COMPOSE_HASH="$(sha256sum dist/termux-compose-android-arm64 | cut -d' ' -f1)"
           printf 'umbrel_commit=%s\n' "$UMBREL_SHA" >> "$GITHUB_OUTPUT"
           printf 'moby_commit=%s\n' "$MOBY_SHA" >> "$GITHUB_OUTPUT"
           jq -n \
@@ -158,6 +161,7 @@ jobs:
             --arg workflowRun "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
             --arg umbrelHash "$UMBREL_HASH" \
             --arg engineHash "$ENGINE_HASH" \
+            --arg composeHash "$COMPOSE_HASH" \
             --argjson protectedPaths "$PROTECTED_JSON" \
             '{
               schemaVersion: 1,
@@ -190,12 +194,13 @@ jobs:
               ],
               files: {
                 "umbrel-android-termux.tar.gz": $umbrelHash,
-                "termux-engine-android-arm64": $engineHash
+                "termux-engine-android-arm64": $engineHash,
+                "termux-compose-android-arm64": $composeHash
               }
             }' > dist/manifest.json
           (
             cd dist
-            sha256sum termux-engine-android-arm64 > SHA256SUMS
+            sha256sum termux-engine-android-arm64 termux-compose-android-arm64 > SHA256SUMS
           )
 
       - name: Sign package manifest
@@ -224,6 +229,7 @@ jobs:
           gh release create "$TAG" \
             dist/umbrel-android-termux.tar.gz \
             dist/termux-engine-android-arm64 \
+            dist/termux-compose-android-arm64 \
             dist/manifest.json \
             dist/manifest.sig \
             dist/SHA256SUMS \

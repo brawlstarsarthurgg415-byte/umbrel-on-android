@@ -214,6 +214,9 @@ export default class LanBridge {
 	// can join the LAN beside it. Umbrel drops off the network for a couple of
 	// seconds while the address moves.
 	async ensure() {
+		// Refuse immediately on Android. Do not probe network sysfs, enqueue
+		// Linux bridge work, or invoke NetworkManager from the Termux sandbox.
+		if (isAndroidTermux) throw new Error('[machine-lan-bridge-unavailable-unsupported-platform]')
 		return this.#queue.add(async () => {
 			if ((await lanBridgePort()) && (await hasIpv4Address(MACHINE_LAN_BRIDGE))) return
 			const availability = await this.availability()

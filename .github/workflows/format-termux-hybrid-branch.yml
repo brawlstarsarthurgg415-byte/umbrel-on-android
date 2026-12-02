@@ -1,0 +1,74 @@
+name: Format Android Termux hybrid branch
+
+on:
+  push:
+    branches:
+      - feature/termux-hybrid-app-runtime
+    paths:
+      - ".github/workflows/format-termux-hybrid-branch.yml"
+      - "packages/umbreld/source/modules/apps/apps.ts"
+      - "packages/umbreld/source/modules/machines/lan-bridge.ts"
+      - "packages/umbreld/source/modules/machines/libvirt.ts"
+      - "packages/umbreld/source/modules/machines/machine-network.ts"
+      - "packages/umbreld/source/modules/machines/machines.ts"
+      - "packages/umbreld/source/modules/machines/machines.unit.test.ts"
+      - "packages/umbreld/source/platforms/android-termux.ts"
+      - "platforms/android-termux/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: termux-hybrid-format
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/termux-hybrid-app-runtime
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install formatter dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund --prefix packages/umbreld
+
+      - name: Format Umbreld hybrid runtime files
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          ./packages/umbreld/node_modules/.bin/prettier --write \
+            packages/umbreld/source/modules/apps/apps.ts \
+            packages/umbreld/source/modules/machines/lan-bridge.ts \
+            packages/umbreld/source/modules/machines/libvirt.ts \
+            packages/umbreld/source/modules/machines/machine-network.ts \
+            packages/umbreld/source/modules/machines/machines.ts \
+            packages/umbreld/source/modules/machines/machines.unit.test.ts \
+            packages/umbreld/source/platforms/android-termux.ts
+
+      - name: Commit formatting changes
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            packages/umbreld/source/modules/apps/apps.ts \
+            packages/umbreld/source/modules/machines/lan-bridge.ts \
+            packages/umbreld/source/modules/machines/libvirt.ts \
+            packages/umbreld/source/modules/machines/machine-network.ts \
+            packages/umbreld/source/modules/machines/machines.ts \
+            packages/umbreld/source/modules/machines/machines.unit.test.ts \
+            packages/umbreld/source/platforms/android-termux.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "style(android): format hybrid runtime changes"
+            git push origin HEAD:feature/termux-hybrid-app-runtime
+          fi

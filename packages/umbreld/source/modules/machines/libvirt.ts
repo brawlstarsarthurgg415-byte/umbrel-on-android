@@ -55,21 +55,71 @@ async function termuxPidAlive(pid: number, binary: string) {
 	return cmd.includes(nodePath.basename(binary))
 }
 
-// A process is not stopped merely because a signal was sent. Keep its PID
-// record and runtime files until /proc confirms that QEMU has actually exited;
-// otherwise a later start could reuse the same disk while the old VM is alive.
-export async function waitForTermuxPidExit(
-	isAlive: () => Promise<boolean>,
-	timeoutMs: number,
-	intervalMs = 250,
-) {
+// Poll /proc until QEMU really exits. A successful signal is not proof that
+// the guest stopped writing its disk, so callers must retain runtime files
+// until this returns true.
+export async function waitForTermuxPidExit(isAlive: () => Promise<boolean>, timeoutMs: number, intervalMs = 100) {
 	const deadline = Date.now() + Math.max(0, timeoutMs)
-	while (await isAlive()) {
+	for (;;) {
+		if (!(await isAlive())) return true
 		const remaining = deadline - Date.now()
 		if (remaining <= 0) return false
-		await setTimeout(Math.min(intervalMs, remaining))
+		await setTimeout(Math.min(Math.max(0, intervalMs), remaining))
 	}
-	return true
+}
+
+// A character device alone is not proof that the Termux UID can use KVM.
+// Start a tiny stopped guest and require QEMU to remain alive after its
+// accelerator has initialized. If Android denies access, fall back to TCG.
+async function probeTermuxKvm(qemu: string) {
+	const deviceAvailable = await fsp
+		.stat('/dev/kvm')
+		.then((stat) => stat.isCharacterDevice())
+		.catch(() => false)
+	if (!deviceAvailable) return false
+
+	const child = spawn(
+		qemu,
+		[
+			'-machine',
+			'virt,accel=kvm',
+			'-cpu',
+			'host',
+			'-m',
+			'128',
+			'-nodefaults',
+			'-display',
+			'none',
+			'-serial',
+			'none',
+			'-monitor',
+			'none',
+			'-S',
+		],
+		{stdio: 'ignore', env: process.env},
+	)
+	const exited = new Promise<void>((resolve) => {
+		child.once('error', () => resolve())
+		child.once('exit', () => resolve())
+	})
+	const initialized = await Promise.race([exited.then(() => false), setTimeout(350).then(() => true)])
+	if (!initialized) return false
+
+	try {
+		child.kill('SIGTERM')
+	} catch {
+		return false
+	}
+	let stopped = await Promise.race([exited.then(() => true), setTimeout(1_000).then(() => false)])
+	if (!stopped) {
+		try {
+			child.kill('SIGKILL')
+		} catch {
+			return false
+		}
+		stopped = await Promise.race([exited.then(() => true), setTimeout(1_000).then(() => false)])
+	}
+	return stopped
 }
 const LAN_INTERFACE_WAIT_MS = 30_000
 const MANAGED_DOCKER_USER_RULE_TARGET = ['-m', 'comment', '--comment', 'umbrel-machines', '-j', 'ACCEPT']
@@ -291,13 +341,20 @@ export default class Libvirt {
 				await execa(qemu, ['--version'], {timeout: 10_000})
 				await execa(qemu, ['-machine', 'help'], {timeout: 10_000})
 				await execa(termuxBinary('qemu-img'), ['--version'], {timeout: 10_000})
+				// Do not advertise a usable VM runtime when UEFI firmware is missing;
+				// the bundled ARM64 guest catalogue requires these firmware files.
+				await this.firmware('arm64')
+				this.kvmAvailable = await probeTermuxKvm(qemu)
 				this.available = true
-				this.logger.log('Termux machine runtime ready: QEMU ARM64 with TCG acceleration')
+				this.logger.log(
+					'Termux machine runtime ready: QEMU ARM64 with ' + (this.kvmAvailable ? 'KVM' : 'TCG') + ' acceleration',
+				)
 			} catch (error) {
 				this.available = false
+				this.kvmAvailable = false
 				this.logger.log('Termux QEMU unavailable: ' + (error instanceof Error ? error.message : error))
 			}
-			return {available: this.available, kvmAvailable: false}
+			return {available: this.available, kvmAvailable: this.kvmAvailable}
 		}
 		this.kvmAvailable = await fse
 			.stat('/dev/kvm')
@@ -1032,7 +1089,7 @@ export default class Libvirt {
 	async ejectInstallMedia(definition: MachineDefinition) {
 		if (TERMUX_QEMU) {
 			if ((await this.state(definition.id)) === 'stopped') return
-			await this.#termuxQmp(definition.id, 'eject', {device:'umbrel-install-cdrom'})
+			await this.#termuxQmp(definition.id, 'eject', {device: 'umbrel-install-cdrom'})
 			return
 		}
 		if ((await this.state(definition.id)) === 'stopped') return
@@ -1106,11 +1163,9 @@ export default class Libvirt {
 
 	async diskVirtualSizeBytes(diskPath: string) {
 		if (TERMUX_QEMU) {
-			const result = await execa(
-				termuxBinary('qemu-img'),
-				['info', '-f', 'qcow2', '--output=json', diskPath],
-				{timeout: 30_000},
-			)
+			const result = await execa(termuxBinary('qemu-img'), ['info', '-f', 'qcow2', '--output=json', diskPath], {
+				timeout: 30_000,
+			})
 			const size = (JSON.parse(result.stdout) as {'virtual-size'?: number})['virtual-size']
 			if (!Number.isSafeInteger(size) || !size || size <= 0) {
 				throw new Error('[machine-disk-size-unavailable]')
@@ -1145,11 +1200,10 @@ export default class Libvirt {
 
 	async diskUsageBytes(diskPath: string) {
 		if (TERMUX_QEMU) {
-			const result = await execa(
-				termuxBinary('qemu-img'),
-				['info', '-f', 'qcow2', '--output=json', diskPath],
-				{reject: false, timeout: 30_000},
-			)
+			const result = await execa(termuxBinary('qemu-img'), ['info', '-f', 'qcow2', '--output=json', diskPath], {
+				reject: false,
+				timeout: 30_000,
+			})
 			if (result.exitCode !== 0) return 0
 			return (JSON.parse(result.stdout) as {'actual-size'?: number})['actual-size'] ?? 0
 		}
@@ -1191,11 +1245,9 @@ export default class Libvirt {
 	) {
 		if (TERMUX_QEMU) {
 			if (signal.aborted) throw signal.reason
-			await execa(
-				termuxBinary('qemu-img'),
-				['convert', '-p', '-f', inputFormat, '-O', 'qcow2', source, destination],
-				{timeout: MACHINE_INSTALL_COMMAND_TIMEOUT_MS},
-			)
+			await execa(termuxBinary('qemu-img'), ['convert', '-p', '-f', inputFormat, '-O', 'qcow2', source, destination], {
+				timeout: MACHINE_INSTALL_COMMAND_TIMEOUT_MS,
+			})
 			if (signal.aborted) throw signal.reason
 			onProgress?.(100)
 			return
@@ -1257,11 +1309,9 @@ export default class Libvirt {
 	async createDisk(destination: string, sizeGb: number, signal: AbortSignal) {
 		if (TERMUX_QEMU) {
 			if (signal.aborted) throw signal.reason
-			await execa(
-				termuxBinary('qemu-img'),
-				['create', '-f', 'qcow2', destination, sizeGb + 'G'],
-				{timeout: MACHINE_INSTALL_SHORT_COMMAND_TIMEOUT_MS},
-			)
+			await execa(termuxBinary('qemu-img'), ['create', '-f', 'qcow2', destination, sizeGb + 'G'], {
+				timeout: MACHINE_INSTALL_SHORT_COMMAND_TIMEOUT_MS,
+			})
 			if (signal.aborted) throw signal.reason
 			return
 		}
@@ -1412,9 +1462,9 @@ export default class Libvirt {
 			'-machine',
 			'virt',
 			'-cpu',
-			'max',
+			this.kvmAvailable ? 'host' : 'max',
 			'-accel',
-			'tcg',
+			this.kvmAvailable ? 'kvm' : 'tcg',
 			'-m',
 			String(definition.memoryMb),
 			'-smp',
@@ -1426,7 +1476,9 @@ export default class Libvirt {
 			'-netdev',
 			'user,id=net0' +
 				definition.portForwards
-					.map((forward) => ',hostfwd=' + forward.protocol + ':127.0.0.1:' + forward.hostPort + '-:' + forward.guestPort)
+					.map(
+						(forward) => ',hostfwd=' + forward.protocol + ':127.0.0.1:' + forward.hostPort + '-:' + forward.guestPort,
+					)
 					.join(''),
 			'-device',
 			'virtio-net-device,netdev=net0',
@@ -1504,7 +1556,7 @@ export default class Libvirt {
 				throw new Error('[machine-start-failed] ' + output.slice(-1200))
 			}
 			if ((await fse.pathExists(displaySocket)) && (await fse.pathExists(qmpSocket))) {
-				return {acceleration: 'tcg' as const}
+				return {acceleration: this.kvmAvailable ? ('kvm' as const) : ('tcg' as const)}
 			}
 			await setTimeout(100)
 		}

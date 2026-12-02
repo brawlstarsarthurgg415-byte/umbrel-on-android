@@ -51,7 +51,7 @@ import {
 import appScript from './legacy-compat/app-script.ts'
 import {readAppGatewayConfig} from '../app-gateway/app-gateway.ts'
 import {OWNER_USER_ID} from '../user/constants.ts'
-import {isAndroidTermux} from '../../platforms/android-termux.ts'
+import {isAndroidTermux, isAndroidTermuxCompose} from '../../platforms/android-termux.ts'
 import AndroidTermuxRuntimeSupervisor from './android-termux-runtime-supervisor.ts'
 import type {AppRuntimeComponent, AppRuntimePlan} from './runtime-components.ts'
 
@@ -786,6 +786,9 @@ export default class App {
 		const manifest = await this.readManifest()
 		if (manifest.storage?.dataRoot !== 'data') return
 
+		if (isAndroidTermux && !isAndroidTermuxCompose) {
+			throw new Error(`App '${this.id}' has no supported Android runtime (native components or Termux Compose)`)
+		}
 		const compose = await this.readCompose()
 		const relativeSources = new Set<string>()
 		for (const service of Object.values(compose.services ?? {})) {
@@ -2552,7 +2555,9 @@ export default class App {
 
 		await this.patchComposeFile()
 		await this.regenerateUserSettingsCompose()
-		await this.pull()
+		// The Termux Compose adapter pulls the selected OCI platform itself.
+		// Dockerode is deliberately not used because there is no Docker daemon.
+		if (!isAndroidTermux) await this.pull()
 		await this.refreshLanIngress()
 
 		try {
@@ -2591,12 +2596,7 @@ export default class App {
 
 		try {
 			const manifest = await this.readManifest()
-			if (isAndroidTermux) {
-				if (!manifest.runtimeComponents?.length) {
-					throw new Error(
-						`App '${this.id}' has no Android Termux runtime manifest; Docker-only apps cannot be updated here`,
-					)
-				}
+			if (isAndroidTermux && manifest.runtimeComponents?.length) {
 				await this.#androidRuntime.stopApp(this.id)
 				if (runtimeTemplatePath) {
 					// Update package code and manifest while preserving user data and
@@ -2613,6 +2613,9 @@ export default class App {
 				await this.setAutoStart(true)
 				return true
 			}
+			if (isAndroidTermux && !isAndroidTermuxCompose) {
+				throw new Error(`App '${this.id}' has no supported Android runtime (native components or Termux Compose)`)
+			}
 			await this.#recoverDataRootMove()
 
 			// Update the app, patching the compose file half way through
@@ -2622,7 +2625,8 @@ export default class App {
 			await this.#notifyIfStorageSettingsInvalidated().catch((error) => {
 				this.logger.error(`Failed to check storage settings after updating app ${this.id}`, error)
 			})
-			await this.pull()
+			if (isAndroidTermuxCompose) await this.#runAppScript('pull')
+			else await this.pull()
 			await this.refreshLanIngress()
 			await this.#runStartOrDataRootInitialization()
 			await this.#runAppScript('post-patch-update')
@@ -2669,14 +2673,12 @@ export default class App {
 		try {
 			await this.#runStateTransition('starting', async () => {
 				const manifest = await this.readManifest()
-				if (isAndroidTermux) {
-					if (!manifest.runtimeComponents?.length) {
-						throw new Error(
-							`App '${this.id}' has no Android Termux runtime manifest; Docker-only apps cannot start here`,
-						)
-					}
+				if (isAndroidTermux && manifest.runtimeComponents?.length) {
 					await this.#startAndroidRuntimeComponents(manifest.runtimeComponents)
 					return
+				}
+				if (isAndroidTermux && !isAndroidTermuxCompose) {
+					throw new Error(`App '${this.id}' has no supported Android runtime (native components or Termux Compose)`)
 				}
 				await this.#recoverDataRootMove()
 				// We re-run the patch here to fix an edge case where 0.5.x imported apps
@@ -2708,9 +2710,12 @@ export default class App {
 	async #stop({persistState = false}: {persistState?: boolean} = {}) {
 		try {
 			await this.#runStateTransition('stopping', async () => {
-				if (isAndroidTermux) {
-					if (await this.#hasAndroidRuntimeComponents()) await this.#androidRuntime.stopApp(this.id)
-					else this.logger.log(`Skipping Docker stop hooks for unsupported app ${this.id} on Android/Termux`)
+				if (isAndroidTermux && (await this.#hasAndroidRuntimeComponents())) {
+					await this.#androidRuntime.stopApp(this.id)
+					return
+				}
+				if (isAndroidTermux && !isAndroidTermuxCompose) {
+					this.logger.log(`Skipping stop hooks for unsupported app ${this.id} on Android/Termux`)
 					return
 				}
 				await pRetry(
@@ -2763,15 +2768,13 @@ export default class App {
 		try {
 			await this.#runStateTransition('restarting', async () => {
 				const manifest = await this.readManifest()
-				if (isAndroidTermux) {
-					if (!manifest.runtimeComponents?.length) {
-						throw new Error(
-							`App '${this.id}' has no Android Termux runtime manifest; Docker-only apps cannot restart here`,
-						)
-					}
+				if (isAndroidTermux && manifest.runtimeComponents?.length) {
 					await this.#androidRuntime.stopApp(this.id)
 					await this.#startAndroidRuntimeComponents(manifest.runtimeComponents)
 					return
+				}
+				if (isAndroidTermux && !isAndroidTermuxCompose) {
+					throw new Error(`App '${this.id}' has no supported Android runtime (native components or Termux Compose)`)
 				}
 				await this.#recoverDataRootMove()
 				const resetPending = (await this.store.get('dataRootResetPending')) === true
@@ -2810,9 +2813,13 @@ export default class App {
 			await this.#recoverDataRootMove({cleanCommitted: true}).catch((error) =>
 				this.logger.error(`Could not recover app storage before uninstalling ${this.id}; leaving it behind`, error),
 			)
-			if (isAndroidTermux) {
-				if (await this.#hasAndroidRuntimeComponents()) await this.#androidRuntime.stopApp(this.id)
-			} else {
+			if (isAndroidTermux && (await this.#hasAndroidRuntimeComponents())) {
+				await this.#androidRuntime.stopApp(this.id)
+			} else if (isAndroidTermuxCompose) {
+				await this.#runAppScript('force-stop', true, {fallbackToInternal: true}).catch((error) =>
+					this.logger.error(`Could not stop Compose services while uninstalling ${this.id}`, error),
+				)
+			} else if (!isAndroidTermux) {
 				await pRetry(() => this.#runAppScript('stop'), {
 					onFailedAttempt: (error) => {
 						this.logger.error(

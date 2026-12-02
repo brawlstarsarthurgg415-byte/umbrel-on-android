@@ -8,6 +8,8 @@ say() { printf '\n[Umbrel Android] %s\n' "$*"; }
 fail() { printf '\n[ERRO] %s\n' "$*" >&2; exit 1; }
 
 [[ "${PREFIX:-}" == *com.termux* ]] || fail "Execute no Termux nativo, não dentro do Ubuntu/PRoot."
+# Preserve Termux executables even when launched by an Android shortcut/GUI.
+export PATH="$PREFIX/bin:$PATH"
 command -v node >/dev/null 2>&1 || fail "Node.js não instalado. Execute platforms/android-termux/install.sh."
 command -v npm >/dev/null 2>&1 || fail "npm não encontrado."
 
@@ -30,6 +32,7 @@ if [[ ! -f "$ROOT/node_modules/@tsconfig/node22/tsconfig.json" ]]; then
 fi
 
 API_PORT="${UMBREL_API_PORT:-3001}"
+UI_PORT="${UMBREL_UI_PORT:-3000}"
 if curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1 || curl -fsS "http://127.0.0.1:${API_PORT}/trpc/system.online" >/dev/null 2>&1; then
   fail "A porta ${API_PORT} já está ocupada. Feche o outro processo antes de continuar."
 fi
@@ -64,7 +67,15 @@ if [[ "${UMBREL_USE_REAL_BACKEND:-0}" == "1" ]]; then
   # The mobile frontend runs as Vite on port 3000. Tell Umbreld to proxy
   # dashboard requests to it instead of looking for a bundled UI under
   # packages/umbreld/ui (the source UI lives in packages/ui).
-  UMBREL_ANDROID_TERMUX=1 UMBREL_UI_PROXY="http://127.0.0.1:3000" npm run start --prefix "$ROOT/packages/umbreld" -- \
+  COMPOSE_RUNTIME=0
+  if [[ "${UMBREL_DISABLE_COMPOSE_RUNTIME:-0}" != "1" && -x "$PREFIX/bin/termux-compose" && -x "$HOME/.local/share/umbrel-termux/bin/docker" ]]; then
+    export PATH="$HOME/.local/share/umbrel-termux/bin:$PATH"
+    COMPOSE_RUNTIME=1
+    say "Termux Compose binary and Docker CLI shim detected; compatible app manifests may be enabled."
+  else
+    say "Termux Compose runtime is not installed; Docker-only apps remain disabled."
+  fi
+  UMBREL_ANDROID_TERMUX=1 UMBREL_ANDROID_COMPOSE_RUNTIME="$COMPOSE_RUNTIME" UMBREL_UI_PROXY="http://127.0.0.1:3000" npm run start --prefix "$ROOT/packages/umbreld" -- \
     --data-directory "${UMBREL_DATA_DIR:-$HOME/umbrel-data}" --port "$API_PORT" --log-level verbose &
   API_PID=$!
   READY=0
@@ -107,6 +118,6 @@ done
 curl -fsS "$API_READY_URL" >/dev/null || fail "A API não respondeu no endpoint de prontidão esperado: $API_READY_URL"
 
 say "API ativa em 127.0.0.1:${API_PORT}."
-say "Iniciando a interface de produção. Abra http://127.0.0.1:3000"
+say "Iniciando a interface. Abra http://127.0.0.1:${UI_PORT}"
 if [[ "${UMBREL_USE_REAL_BACKEND:-0}" != "1" ]]; then say "ATENÇÃO: bootstrap limitado; não implementa login, instalação de apps nem controles reais."; fi
-NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=${UI_DEV_HEAP_MB}" UMBREL_TERMUX_UI=1 UMBREL_API_ORIGIN="http://127.0.0.1:${API_PORT}" npm run dev --prefix packages/ui -- --host 0.0.0.0 --strictPort
+NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=${UI_DEV_HEAP_MB}" UMBREL_TERMUX_UI=1 UMBREL_API_ORIGIN="http://127.0.0.1:${API_PORT}" npm run dev --prefix packages/ui -- --host 0.0.0.0 --port "$UI_PORT" --strictPort
