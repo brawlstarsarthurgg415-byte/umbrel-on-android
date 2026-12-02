@@ -64,8 +64,9 @@ say "UEFI: $CODE_FIRMWARE"
 
 # Termux toybox df does not support GNU -P/-m flags. -k is portable and
 # reports 1 KiB blocks; divide available blocks by 1024 to get MiB.
-AVAILABLE_MB="$(df -k "$HOME" | awk 'END {if (NF >= 4) print int($4 / 1024)}')"
-if [[ "${AVAILABLE_MB:-0}" =~ ^[0-9]+$ ]] && (( AVAILABLE_MB < 4500 )); then
+AVAILABLE_MB="$(df -k "$HOME" | awk 'END {if (NF >= 4 && $4 ~ /^[0-9]+$/) print int($4 / 1024)}')"
+[[ "${AVAILABLE_MB:-}" =~ ^[0-9]+$ ]] || fail "Não foi possível ler o espaço livre com df -k no Termux."
+if (( AVAILABLE_MB < 4500 )); then
   fail "Há apenas ${AVAILABLE_MB} MB livres. Libere pelo menos 4.5 GB antes de instalar as dependências da interface."
 fi
 
