@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 
 REPOSITORY="https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android.git"
-SOURCE_COMMIT="9fcea5478cf0d51700955a420694154c9893d2ba"
+SOURCE_COMMIT="d2e3459b01ae9158fef58da2e291c541152f1683"
 TEST_ROOT="$HOME/umbrel-on-android-vm-test"
 TEST_STATE="$HOME/.local/state/umbrel-vm-test"
 TEST_DATA="$HOME/umbrel-data-vm-test"
