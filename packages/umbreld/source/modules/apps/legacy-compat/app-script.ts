@@ -30,7 +30,7 @@ export default async function appScript(
 	if (isAndroidTermuxCompose) {
 		dockerFragmentsDir = join(umbreld.dataDirectory, '.umbrel-runtime', 'docker-fragments')
 		await fse.ensureDir(dockerFragmentsDir)
-		for (const filename of ['docker-compose.app_gateway.yml', 'docker-compose.tor.yml', 'docker-compose.common.yml']) {
+		for (const filename of ['docker-compose.app_gateway.yml', 'docker-compose.tor.yml', 'docker-compose.common.yml', 'tor-entrypoint.sh']) {
 			await fse.copyFile(join(currentDirname, filename), join(dockerFragmentsDir, filename))
 		}
 	}

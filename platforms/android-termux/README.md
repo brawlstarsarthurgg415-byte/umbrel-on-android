@@ -103,9 +103,19 @@ O supervisor valida caminhos relativos, dependências e ciclos, e controla proce
 
 **Limites atuais do QEMU:** não há ainda provisionamento automático e completo de imagens de sistemas, console interativo integrado, snapshots gerenciados, bridge de rede ou recuperação garantida da VM após reinício do Umbreld. Emulação x86_64 por TCG em ARM64 pode ser lenta. Não trate PRoot como VM nem como sandbox de segurança.
 
-## Termux Engine / Moby
+## Termux Engine / VM-Lab compartilhada
 
-O projeto Moby/Termux fornece um serviço experimental local. Ele não substitui Docker Engine upstream e não implica suporte a imagens OCI, Docker Compose, namespaces/cgroups, volumes ou redes de containers com isolamento. Apps Docker do catálogo continuam indisponíveis até que exista um backend compatível e testado.
+O Termux Engine ARM64 continua experimental e **não é o Docker Engine upstream**. O adaptador de Compose em desenvolvimento está no [PR #2 do repositório Moby](https://github.com/brawlstarsarthurgg415-byte/moby-for-umbrel-on-android/pull/2); ele ainda não foi integrado à branch de release, assinado ou publicado. Portanto, a instalação normal do Umbrel no Termux ainda não recebe essa VM-Lab.
+
+A arquitetura proposta no PR separa os caminhos assim:
+
+- Projetos Compose cujos serviços são classificados como **NATIVE** continuam no supervisor/PRoot do Termux.
+- Se um serviço de um projeto Compose exigir **ADAPT** ou **EMULATE**, o projeto Compose inteiro é encaminhado para uma única VM-Lab Debian ARM64 com QEMU e Docker Engine/Compose reais. Isso mantém a rede e as dependências entre os serviços.
+- Componentes explicitamente declarados por `runtimeComponents` podem usar o supervisor nativo ou QEMU separadamente.
+
+**Limitação importante:** ainda não há divisão automática de serviços nativos e convidados dentro do mesmo arquivo Compose. Também não há compatibilidade com toda a API Docker que o Umbrel upstream pode chamar. Host networking, dispositivos do Android, bind mounts fora da pasta de dados compartilhada, UDP e intervalos/portas automáticas não são suportados pelo adaptador atual.
+
+O branch de desenvolvimento inclui persistência da VM e do disco, controle de ciclo de vida, rede compartilhada e proxy TCP do `app_proxy`. Isso ainda precisa passar pelo GitHub Actions e por um teste real de primeiro boot, instalação do Docker, rede e ciclo de vida dos aplicativos no S23+. **Não considere a VM-Lab ou o catálogo de aplicativos pronto para uso.**
 
 ## Atualizações e segurança
 
