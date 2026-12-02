@@ -46,6 +46,33 @@ describe('AndroidTermuxRuntimeSupervisor', () => {
 		expect(supervisor.list('test-app')).toHaveLength(0)
 	})
 
+	it('waits for a SIGTERM-resistant process to exit after SIGKILL', async () => {
+		temporaryDirectory = await mkdtemp(nodePath.join(os.tmpdir(), 'umbrel-runtime-'))
+		const appDirectory = nodePath.join(temporaryDirectory, 'app')
+		const dataDirectory = nodePath.join(temporaryDirectory, 'app-data')
+		await mkdir(appDirectory)
+		const entrypoint = nodePath.join(appDirectory, 'worker.mjs')
+		await writeFile(
+			entrypoint,
+			'#!/usr/bin/env node\\nprocess.on("SIGTERM", () => {})\\nsetInterval(() => {}, 1000)\\n',
+		)
+		await chmod(entrypoint, 0o755)
+
+		supervisor = new AndroidTermuxRuntimeSupervisor()
+		const component = AppRuntimeComponentSchema.parse({
+			id: 'stubborn-worker',
+			runtime: 'native-termux',
+			entrypoint: './worker.mjs',
+		})
+		const started = await supervisor.start({appId: 'test-app', appDirectory, dataDirectory, component})
+		const pid = started.pid!
+		const stopped = await supervisor.stop('test-app', 'stubborn-worker', 50)
+
+		expect(stopped.state).toBe('stopped')
+		expect(() => process.kill(pid, 0)).toThrow()
+		expect(supervisor.list('test-app')).toHaveLength(0)
+	})
+
 	it('reports unavailable optional runtimes without disabling native components', async () => {
 		temporaryDirectory = await mkdtemp(nodePath.join(os.tmpdir(), 'umbrel-runtime-'))
 		supervisor = new AndroidTermuxRuntimeSupervisor()

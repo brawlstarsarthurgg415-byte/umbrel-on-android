@@ -23,6 +23,26 @@ type ManagedProcess = {
 	logPath: string
 }
 
+async function waitForChildExit(child: ChildProcess, timeoutMs: number) {
+	if (child.exitCode !== null || child.signalCode !== null) return true
+	return new Promise<boolean>((resolve) => {
+		let settled = false
+		const finish = (exited: boolean) => {
+			if (settled) return
+			settled = true
+			clearTimeout(timer)
+			child.removeListener('exit', onExit)
+			resolve(exited)
+		}
+		const onExit = () => finish(true)
+		const timer = setTimeout(() => finish(false), Math.max(0, timeoutMs))
+		child.once('exit', onExit)
+		// Close the race where the process exits between the initial check and
+		// listener registration.
+		if (child.exitCode !== null || child.signalCode !== null) onExit()
+	})
+}
+
 /**
  * Per-component process supervisor for Android/Termux.
  *
@@ -288,13 +308,19 @@ export default class AndroidTermuxRuntimeSupervisor {
 		}
 
 		child.kill('SIGTERM')
-		await Promise.race([
-			new Promise<void>((resolve) => child.once('exit', () => resolve())),
-			new Promise<void>((resolve) => setTimeout(resolve, gracePeriodMs)),
-		])
-		if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+		let exited = await waitForChildExit(child, gracePeriodMs)
+		if (!exited) {
+			child.kill('SIGKILL')
+			exited = await waitForChildExit(child, 5_000)
+		}
+		if (!exited) {
+			status.state = 'error'
+			status.error = 'Process did not exit after SIGTERM and SIGKILL; its state is retained for recovery.'
+			throw new Error(`[runtime-stop-unconfirmed] ${appId}/${componentId} is still running; refusing to report it stopped`)
+		}
 		this.#processes.delete(key)
 		status.state = 'stopped'
+		status.exitCode = child.exitCode
 		return status
 	}
 
