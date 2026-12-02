@@ -21,7 +21,7 @@ import {fillSelectedDependencies, resolveSelectedDependencies} from '../utilitie
 import {OWNER_USER_ID} from '../user/constants.ts'
 import {assertManifestVersionCompatible} from './manifest-compatibility.ts'
 import ImageCleanup, {removeUnusedImages} from './image-cleanup.ts'
-import {isAndroidTermux} from '../../platforms/android-termux.ts'
+import {isAndroidTermux, isAndroidTermuxCompose} from '../../platforms/android-termux.ts'
 
 export type AppDataRootStatus = 'available' | 'storage-unavailable' | 'data-missing'
 
@@ -983,8 +983,8 @@ export default class Apps {
 
 		this.logger.log(`Installing app ${appId}`)
 		const {appTemplatePath, manifest} = await this.#readCompatibleAppTemplate(appId)
-		if (isAndroidTermux && !manifest.runtimeComponents?.length) {
-			throw new Error(`App '${appId}' is not yet compatible with Android Termux (missing runtimeComponents)`)
+		if (isAndroidTermux && !manifest.runtimeComponents?.length && !isAndroidTermuxCompose) {
+			throw new Error(`App '${appId}' is not yet compatible with Android Termux (no native runtime manifest or enabled Compose runtime)`)
 		}
 		// Machine port forwards and app ports share the host namespace. Check
 		// the canonical machine definitions before installing so a later app
@@ -1023,7 +1023,9 @@ export default class Apps {
 			// We quickly try to start the app env before installing the app. In most normal cases
 			// this just quickly returns and does nothing since the app env is already running.
 			// However in the case where the app env is down this ensures we start it again.
-			if (!isAndroidTermux || !manifest.runtimeComponents?.length) await appEnvironment(this.#umbreld, 'up')
+			// Termux Compose launches supported app services directly; the
+			// upstream global Docker environment requires a real Docker daemon.
+			if (!isAndroidTermux) await appEnvironment(this.#umbreld, 'up')
 			await app.install({dependencies, folderAccess})
 		} catch (error) {
 			this.logger.error(`Failed to install app ${appId}`, error)
@@ -1117,8 +1119,8 @@ export default class Apps {
 		// this just quickly returns and does nothing since the app env is already running.
 		// However in the case where the app env is down this ensures we start it again.
 		const manifest = await app.readManifest()
-		if (isAndroidTermux && !manifest.runtimeComponents?.length) {
-			throw new Error(`App '${appId}' is Docker-only and cannot start on Android Termux`)
+		if (isAndroidTermux && !manifest.runtimeComponents?.length && !isAndroidTermuxCompose) {
+			throw new Error(`App '${appId}' has no supported Android runtime (native components or Termux Compose)`)
 		}
 		if (!isAndroidTermux) await appEnvironment(this.#umbreld, 'up')
 		return app.start()
@@ -1136,8 +1138,8 @@ export default class Apps {
 		// this just quickly returns and does nothing since the app env is already running.
 		// However in the case where the app env is down this ensures we start it again.
 		const manifest = await app.readManifest()
-		if (isAndroidTermux && !manifest.runtimeComponents?.length) {
-			throw new Error(`App '${appId}' is Docker-only and cannot restart on Android Termux`)
+		if (isAndroidTermux && !manifest.runtimeComponents?.length && !isAndroidTermuxCompose) {
+			throw new Error(`App '${appId}' has no supported Android runtime (native components or Termux Compose)`)
 		}
 		if (!isAndroidTermux) await appEnvironment(this.#umbreld, 'up')
 		return app.restart()
@@ -1150,11 +1152,11 @@ export default class Apps {
 	async #update(appId: string) {
 		const app = this.getApp(appId)
 		const {appTemplatePath, manifest} = await this.#readCompatibleAppTemplate(appId)
-		if (isAndroidTermux) {
-			if (!manifest.runtimeComponents?.length) {
-				throw new Error(`App '${appId}' is Docker-only and cannot be updated on Android Termux`)
-			}
+		if (isAndroidTermux && manifest.runtimeComponents?.length) {
 			return app.update({runtimeTemplatePath: appTemplatePath})
+		}
+		if (isAndroidTermux && !isAndroidTermuxCompose) {
+			throw new Error(`App '${appId}' has no supported Android runtime (native components or Termux Compose)`)
 		}
 		return app.update()
 	}
