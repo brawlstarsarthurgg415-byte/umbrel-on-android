@@ -14,6 +14,7 @@ import yaml from 'js-yaml'
 import {z} from 'zod'
 
 import type Umbreld from '../../index.ts'
+import {isAndroidTermux} from '../../platforms/android-termux.ts'
 
 import {getAppPids} from '../system/system.ts'
 import {OWNER_USER_ID} from '../user/constants.ts'
@@ -66,6 +67,28 @@ import {
 
 export const FIRST_BOOT_SETUP_TIMEOUT_MS = 60 * 60 * 1_000
 const JOIN_LAN_AFTER_SETUP_DELAY_MS = 2_000
+// Unrooted Android has no KVM. Keep software-emulated guests within a
+// conservative mobile budget so QEMU cannot be configured to starve Android.
+export const TERMUX_VM_MAX_CORES = 4
+export const TERMUX_VM_MIN_MEMORY_MB = 512
+export const TERMUX_VM_MAX_MEMORY_MB = 2_048
+
+function assertTermuxVmResources(arch: MachineArchitecture, cores: number, memoryMb: number) {
+	if (!isAndroidTermux) return
+	if (arch !== 'arm64') throw new Error('[termux-vm-arm64-only]')
+	if (!Number.isInteger(cores) || cores < 1 || cores > TERMUX_VM_MAX_CORES) {
+		throw new Error(`[termux-vm-cpu-limit] Termux QEMU supports 1-${TERMUX_VM_MAX_CORES} software-emulated vCPUs`)
+	}
+	if (
+		!Number.isFinite(memoryMb) ||
+		memoryMb < TERMUX_VM_MIN_MEMORY_MB ||
+		memoryMb > TERMUX_VM_MAX_MEMORY_MB
+	) {
+		throw new Error(
+			`[termux-vm-memory-limit] Termux VM memory must be ${TERMUX_VM_MIN_MEMORY_MB}-${TERMUX_VM_MAX_MEMORY_MB} MB`,
+		)
+	}
+}
 export const WINDOWS_ARM_FIRST_BOOT_SETUP_TIMEOUT_MS = 4 * FIRST_BOOT_SETUP_TIMEOUT_MS
 // Guests need a moment to react before the screenshot that follows an input
 // action, otherwise the caller sees the screen from before it acted
@@ -2288,6 +2311,8 @@ export default class Machines {
 		await this.#assertUniqueName(name)
 		const profile = platformProfile ?? defaultPlatformProfile(arch)
 		if (architectureForProfile(profile) !== arch) throw new Error('[machine-platform-architecture-mismatch]')
+		assertTermuxVmResources(arch, cores, memoryGb * 1_024)
+		if (isAndroidTermux && profile !== 'modern-arm64') throw new Error('[termux-vm-platform-profile-unsupported]')
 		if (osId && (firmware || diskBus || diskDirectory)) throw new Error('[machine-custom-setting-catalog-image]')
 		if (arch === 'arm64' && (firmware === 'bios' || diskBus === 'sata')) {
 			throw new Error('[machine-custom-setting-unsupported-on-arm]')
@@ -2321,6 +2346,9 @@ export default class Machines {
 			}
 			if (sourceImage.windows && username && !/^[a-z0-9][a-z0-9_.-]{0,19}$/i.test(username)) {
 				throw new Error('[machine-windows-username-invalid]')
+			}
+			if (isAndroidTermux && sourceImage.windows?.installer === 'windows-11') {
+				throw new Error('[termux-vm-tpm-unsupported] Windows 11 requires TPM/Secure Boot, which Termux QEMU does not provide')
 			}
 			const requiresLicenseKey =
 				sourceImage.windows?.installer === 'windows-xp' || sourceImage.windows?.installer === 'windows-98'
@@ -2738,6 +2766,11 @@ export default class Machines {
 		return this.#withMachineLock(id, async () => {
 			this.#assertBackupIdle(id)
 			const definition = await this.#definition(id)
+			assertTermuxVmResources(
+				definition.arch,
+				settings.cores ?? definition.cores,
+				(settings.memoryGb ?? definition.memoryMb / 1_024) * 1_024,
+			)
 
 			// Complete every fallible validation before changing firmware state or
 			// resizing the disk. A rejected combined settings request must not leave
