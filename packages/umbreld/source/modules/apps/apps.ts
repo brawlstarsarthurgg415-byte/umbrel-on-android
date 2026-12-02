@@ -944,8 +944,11 @@ export default class Apps {
 	async getInstallReview(appId: string) {
 		const {appTemplatePath, manifest} = await this.#readCompatibleAppTemplate(appId)
 		if (isAndroidTermux) {
-			if (!manifest.runtimeComponents?.length) {
-				throw new Error(`App '${appId}' is Docker-only and is not compatible with Android Termux`)
+			// Docker/Compose apps are valid on Termux only when the real VM Lab
+			// Compose runtime is enabled. Native runtime-component apps remain
+			// independently installable without that guest runtime.
+			if (!manifest.runtimeComponents?.length && !isAndroidTermuxCompose) {
+				throw new Error(`App '${appId}' is Docker-only and requires the Android VM Lab Compose runtime`)
 			}
 			return {requiredFolders: [], gpuAccess: false}
 		}

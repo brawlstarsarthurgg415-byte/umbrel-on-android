@@ -62,8 +62,10 @@ VARS_FIRMWARE="$(find_firmware vars)" || fail "Firmware UEFI ARM64 (VARS) não e
 say "QEMU: $(qemu-system-aarch64 --version | head -n 1)"
 say "UEFI: $CODE_FIRMWARE"
 
-AVAILABLE_MB="$(df -Pm "$HOME" | awk 'NR==2 {print $4}')"
-if [[ "${AVAILABLE_MB:-0}" =~ ^[0-9]+$ ]] && (( AVAILABLE_MB < 4500 )); then
+AVAILABLE_KB="$(df -k "$HOME" | awk 'NR > 1 && $4 ~ /^[0-9]+$/ { value=$4 } END { if (value == "") exit 1; print value }')" || \
+  fail "Não foi possível verificar o espaço livre em $HOME usando df -k."
+AVAILABLE_MB=$((AVAILABLE_KB / 1024))
+if (( AVAILABLE_MB < 4500 )); then
   fail "Há apenas ${AVAILABLE_MB} MB livres. Libere pelo menos 4.5 GB antes de instalar as dependências da interface."
 fi
 
