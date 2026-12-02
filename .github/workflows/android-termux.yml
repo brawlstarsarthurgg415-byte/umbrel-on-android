@@ -103,7 +103,6 @@ jobs:
           test -s platforms/android-termux/test-vm-app.sh
           test -s platforms/android-termux/vm-lab/vm-lab.mjs
           test -s platforms/android-termux/vm-lab/README.md
-          test -s platforms/android-termux/vm-lab/vm-lab.example.json
           test -s platforms/android-termux/machines-doctor.sh
           test -s platforms/android-termux/COMPATIBILITY.md
           test -s platforms/android-termux/runtime/README.md
