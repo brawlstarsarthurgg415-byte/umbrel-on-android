@@ -55,6 +55,23 @@ async function termuxPidAlive(pid: number, binary: string) {
 	return cmd.includes(nodePath.basename(binary))
 }
 
+// Poll /proc until QEMU really exits. A successful signal is not proof that
+// the guest stopped writing its disk, so callers must retain runtime files
+// until this returns true.
+export async function waitForTermuxPidExit(
+	isAlive: () => Promise<boolean>,
+	timeoutMs: number,
+	intervalMs = 100,
+) {
+	const deadline = Date.now() + Math.max(0, timeoutMs)
+	for (;;) {
+		if (!(await isAlive())) return true
+		const remaining = deadline - Date.now()
+		if (remaining <= 0) return false
+		await setTimeout(Math.min(Math.max(0, intervalMs), remaining))
+	}
+}
+
 // A character device alone is not proof that the Termux UID can use KVM.
 // Start a tiny stopped guest and require QEMU to remain alive after its
 // accelerator has initialized. If Android denies access, fall back to TCG.
