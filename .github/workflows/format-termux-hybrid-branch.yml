@@ -11,14 +11,19 @@ on:
       - "packages/umbreld/source/modules/machines/libvirt.ts"
       - "packages/umbreld/source/modules/machines/machine-network.ts"
       - "packages/umbreld/source/modules/machines/machines.ts"
-      - "packages/umbreld/source/platforms/android-termux.ts"
-      - "packages/ui/src/features/machines/components/machine-settings.tsx"
-      - "packages/ui/src/features/machines/components/create-machine.tsx"
       - "packages/umbreld/source/modules/machines/machines.unit.test.ts"
+      - "packages/umbreld/source/platforms/android-termux.ts"
+      - "packages/ui/src/features/machines/components/create-machine.tsx"
+      - "packages/ui/src/features/machines/components/machine-settings.tsx"
+      - "platforms/android-termux/**"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: termux-hybrid-format
+  cancel-in-progress: true
 
 jobs:
   format:
@@ -29,29 +34,34 @@ jobs:
         with:
           ref: feature/termux-hybrid-app-runtime
           fetch-depth: 0
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
+
       - name: Install formatter dependencies
         run: npm install --ignore-scripts --no-audit --no-fund --prefix packages/umbreld
+
       - name: Format Android hybrid files
+        shell: bash
         run: |
+          set -Eeuo pipefail
           ./packages/umbreld/node_modules/.bin/prettier --write \
             packages/umbreld/source/modules/apps/apps.ts \
             packages/umbreld/source/modules/machines/lan-bridge.ts \
             packages/umbreld/source/modules/machines/libvirt.ts \
             packages/umbreld/source/modules/machines/machine-network.ts \
             packages/umbreld/source/modules/machines/machines.ts \
-            packages/umbreld/source/platforms/android-termux.ts
-            packages/umbreld/source/modules/machines/machines.unit.test.ts
-            packages/ui/src/features/machines/components/create-machine.tsx
+            packages/umbreld/source/modules/machines/machines.unit.test.ts \
+            packages/umbreld/source/platforms/android-termux.ts \
+            packages/ui/src/features/machines/components/create-machine.tsx \
             packages/ui/src/features/machines/components/machine-settings.tsx
-            packages/umbreld/source/modules/machines/machines.unit.test.ts
-            packages/ui/src/features/machines/components/create-machine.tsx
-            packages/ui/src/features/machines/components/machine-settings.tsx
+
       - name: Commit formatting changes
+        shell: bash
         run: |
+          set -Eeuo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add \
@@ -60,7 +70,10 @@ jobs:
             packages/umbreld/source/modules/machines/libvirt.ts \
             packages/umbreld/source/modules/machines/machine-network.ts \
             packages/umbreld/source/modules/machines/machines.ts \
-            packages/umbreld/source/platforms/android-termux.ts
+            packages/umbreld/source/modules/machines/machines.unit.test.ts \
+            packages/umbreld/source/platforms/android-termux.ts \
+            packages/ui/src/features/machines/components/create-machine.tsx \
+            packages/ui/src/features/machines/components/machine-settings.tsx
           if ! git diff --cached --quiet; then
             git commit -m "style(android): format hybrid runtime changes"
             git push origin HEAD:feature/termux-hybrid-app-runtime
