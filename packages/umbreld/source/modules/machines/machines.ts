@@ -2787,11 +2787,13 @@ export default class Machines {
 		return this.#withMachineLock(id, async () => {
 			this.#assertBackupIdle(id)
 			const definition = await this.#definition(id)
-			assertTermuxVmResources(
-				definition.arch,
-				settings.cores ?? definition.cores,
-				(settings.memoryGb ?? definition.memoryMb / 1_024) * 1_024,
-			)
+			if (settings.cores !== undefined || settings.memoryGb !== undefined) {
+				assertTermuxVmResources(
+					definition.arch,
+					settings.cores ?? definition.cores,
+					(settings.memoryGb ?? definition.memoryMb / 1_024) * 1_024,
+				)
+			}
 
 			// Complete every fallible validation before changing firmware state or
 			// resizing the disk. A rejected combined settings request must not leave
