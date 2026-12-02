@@ -115,6 +115,7 @@ async function start() {
   if (!(await portAvailable(config.hostPort))) fail('A porta local ' + config.hostPort + ' já está ocupada; não vou iniciar uma VM concorrente.')
   const binary = await findExecutable('qemu-system-aarch64')
   await mkdir(ROOT, {recursive: true, mode: 0o700})
+  await unlink(QMP).catch(() => {}) // Remove only a stale socket after confirming no matching QEMU process.
   const log = await open(LOG, 'a', 0o600)
   const args = [
     '-machine', 'virt', '-cpu', 'max', '-accel', 'tcg,thread=multi',
