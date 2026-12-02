@@ -92,6 +92,7 @@ export UMBREL_UI_PORT=3100
 export UMBREL_API_PORT=3101
 export UMBREL_CONTROL_PORT=3031
 export UMBREL_ANDROID_TERMUX=1
+export UMBREL_DISABLE_COMPOSE_RUNTIME=1
 
 say "Diretório de código: $TEST_ROOT"
 say "Dados separados: $TEST_DATA"
