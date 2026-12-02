@@ -73,26 +73,38 @@ export const TERMUX_VM_MAX_CORES = 4
 export const TERMUX_VM_MIN_MEMORY_MB = 512
 export const TERMUX_VM_MAX_MEMORY_MB = 2_048
 
+export function assertTermuxVmResourceChanges(
+	arch: MachineArchitecture,
+	{cores, memoryMb}: {cores?: number; memoryMb?: number},
+	termux = isAndroidTermux,
+) {
+	if (!termux || (cores === undefined && memoryMb === undefined)) return
+	if (arch !== 'arm64') throw new Error('[termux-vm-arm64-only]')
+	if (
+		cores !== undefined &&
+		(!Number.isInteger(cores) || cores < 1 || cores > TERMUX_VM_MAX_CORES)
+	) {
+		throw new Error(`[termux-vm-cpu-limit] Termux QEMU supports 1-${TERMUX_VM_MAX_CORES} software-emulated vCPUs`)
+	}
+	if (
+		memoryMb !== undefined &&
+		(!Number.isFinite(memoryMb) ||
+			memoryMb < TERMUX_VM_MIN_MEMORY_MB ||
+			memoryMb > TERMUX_VM_MAX_MEMORY_MB)
+	) {
+		throw new Error(
+			`[termux-vm-memory-limit] Termux VM memory must be ${TERMUX_VM_MIN_MEMORY_MB}-${TERMUX_VM_MAX_MEMORY_MB} MB`,
+		)
+	}
+}
+
 export function assertTermuxVmResources(
 	arch: MachineArchitecture,
 	cores: number,
 	memoryMb: number,
 	termux = isAndroidTermux,
 ) {
-	if (!termux) return
-	if (arch !== 'arm64') throw new Error('[termux-vm-arm64-only]')
-	if (!Number.isInteger(cores) || cores < 1 || cores > TERMUX_VM_MAX_CORES) {
-		throw new Error(`[termux-vm-cpu-limit] Termux QEMU supports 1-${TERMUX_VM_MAX_CORES} software-emulated vCPUs`)
-	}
-	if (
-		!Number.isFinite(memoryMb) ||
-		memoryMb < TERMUX_VM_MIN_MEMORY_MB ||
-		memoryMb > TERMUX_VM_MAX_MEMORY_MB
-	) {
-		throw new Error(
-			`[termux-vm-memory-limit] Termux VM memory must be ${TERMUX_VM_MIN_MEMORY_MB}-${TERMUX_VM_MAX_MEMORY_MB} MB`,
-		)
-	}
+	assertTermuxVmResourceChanges(arch, {cores, memoryMb}, termux)
 }
 export const WINDOWS_ARM_FIRST_BOOT_SETUP_TIMEOUT_MS = 4 * FIRST_BOOT_SETUP_TIMEOUT_MS
 // Guests need a moment to react before the screenshot that follows an input
@@ -2787,13 +2799,10 @@ export default class Machines {
 		return this.#withMachineLock(id, async () => {
 			this.#assertBackupIdle(id)
 			const definition = await this.#definition(id)
-			if (settings.cores !== undefined || settings.memoryGb !== undefined) {
-				assertTermuxVmResources(
-					definition.arch,
-					settings.cores ?? definition.cores,
-					(settings.memoryGb ?? definition.memoryMb / 1_024) * 1_024,
-				)
-			}
+			assertTermuxVmResourceChanges(definition.arch, {
+				cores: settings.cores,
+				memoryMb: settings.memoryGb === undefined ? undefined : settings.memoryGb * 1_024,
+			})
 
 			// Complete every fallible validation before changing firmware state or
 			// resizing the disk. A rejected combined settings request must not leave
