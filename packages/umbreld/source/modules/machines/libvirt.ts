@@ -55,6 +55,65 @@ async function termuxPidAlive(pid: number, binary: string) {
 	return cmd.includes(nodePath.basename(binary))
 }
 
+// A character device alone is not proof that the Termux UID can use KVM.
+// Start a tiny stopped guest and require QEMU to remain alive after its
+// accelerator has initialized. If Android denies access, fall back to TCG.
+async function probeTermuxKvm(qemu: string) {
+	const deviceAvailable = await fsp
+		.stat('/dev/kvm')
+		.then((stat) => stat.isCharacterDevice())
+		.catch(() => false)
+	if (!deviceAvailable) return false
+
+	return new Promise<boolean>((resolve) => {
+		let settled = false
+		let startupTimer: NodeJS.Timeout | undefined
+		let forceKillTimer: NodeJS.Timeout | undefined
+		const child = spawn(
+			qemu,
+			[
+				'-machine',
+				'virt,accel=kvm',
+				'-cpu',
+				'host',
+				'-m',
+				'128',
+				'-nodefaults',
+				'-display',
+				'none',
+				'-serial',
+				'none',
+				'-monitor',
+				'none',
+				'-S',
+			],
+			{stdio: 'ignore', env: process.env},
+		)
+		const finish = (available: boolean) => {
+			if (settled) return
+			settled = true
+			if (startupTimer) clearTimeout(startupTimer)
+			if (available) {
+				try {
+					child.kill('SIGTERM')
+				} catch {
+					// The short-lived probe may already have exited.
+				}
+				forceKillTimer = setTimeout(() => {
+					if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+				}, 1_000)
+				child.once('exit', () => {
+					if (forceKillTimer) clearTimeout(forceKillTimer)
+				})
+			}
+			resolve(available)
+		}
+		child.once('error', () => finish(false))
+		child.once('exit', () => finish(false))
+		startupTimer = setTimeout(() => finish(true), 350)
+	})
+}
+
 // A process is not stopped merely because a signal was sent. Keep its PID
 // record and runtime files until /proc confirms that QEMU has actually exited;
 // otherwise a later start could reuse the same disk while the old VM is alive.
@@ -287,13 +346,17 @@ export default class Libvirt {
 				await execa(qemu, ['--version'], {timeout: 10_000})
 				await execa(qemu, ['-machine', 'help'], {timeout: 10_000})
 				await execa(termuxBinary('qemu-img'), ['--version'], {timeout: 10_000})
+				this.kvmAvailable = await probeTermuxKvm(qemu)
 				this.available = true
-				this.logger.log('Termux machine runtime ready: QEMU ARM64 with TCG acceleration')
+				this.logger.log(
+					'Termux machine runtime ready: QEMU ARM64 with ' + (this.kvmAvailable ? 'KVM' : 'TCG') + ' acceleration',
+				)
 			} catch (error) {
 				this.available = false
+				this.kvmAvailable = false
 				this.logger.log('Termux QEMU unavailable: ' + (error instanceof Error ? error.message : error))
 			}
-			return {available: this.available, kvmAvailable: false}
+			return {available: this.available, kvmAvailable: this.kvmAvailable}
 		}
 		this.kvmAvailable = await fse
 			.stat('/dev/kvm')
@@ -1401,9 +1464,9 @@ export default class Libvirt {
 			'-machine',
 			'virt',
 			'-cpu',
-			'max',
+			this.kvmAvailable ? 'host' : 'max',
 			'-accel',
-			'tcg',
+			this.kvmAvailable ? 'kvm' : 'tcg',
 			'-m',
 			String(definition.memoryMb),
 			'-smp',
@@ -1495,7 +1558,7 @@ export default class Libvirt {
 				throw new Error('[machine-start-failed] ' + output.slice(-1200))
 			}
 			if ((await fse.pathExists(displaySocket)) && (await fse.pathExists(qmpSocket))) {
-				return {acceleration: 'tcg' as const}
+				return {acceleration: this.kvmAvailable ? ('kvm' as const) : ('tcg' as const)}
 			}
 			await setTimeout(100)
 		}
