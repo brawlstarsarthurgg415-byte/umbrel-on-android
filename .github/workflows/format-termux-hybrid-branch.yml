@@ -12,6 +12,9 @@ on:
       - "packages/umbreld/source/modules/machines/machine-network.ts"
       - "packages/umbreld/source/modules/machines/machines.ts"
       - "packages/umbreld/source/platforms/android-termux.ts"
+      - "packages/ui/src/features/machines/components/machine-settings.tsx"
+      - "packages/ui/src/features/machines/components/create-machine.tsx"
+      - "packages/umbreld/source/modules/machines/machines.unit.test.ts"
   workflow_dispatch:
 
 permissions:
@@ -41,6 +44,12 @@ jobs:
             packages/umbreld/source/modules/machines/machine-network.ts \
             packages/umbreld/source/modules/machines/machines.ts \
             packages/umbreld/source/platforms/android-termux.ts
+            packages/umbreld/source/modules/machines/machines.unit.test.ts
+            packages/ui/src/features/machines/components/create-machine.tsx
+            packages/ui/src/features/machines/components/machine-settings.tsx
+            packages/umbreld/source/modules/machines/machines.unit.test.ts
+            packages/ui/src/features/machines/components/create-machine.tsx
+            packages/ui/src/features/machines/components/machine-settings.tsx
       - name: Commit formatting changes
         run: |
           git config user.name "github-actions[bot]"
