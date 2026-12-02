@@ -22,7 +22,7 @@ if (process.env.PREFIX) {
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
 const SCRIPT = path.join(ROOT, 'platforms/android-termux/ui-dev.sh')
-const STATE = path.join(os.homedir(), '.local/state/umbrel-mobile')
+const STATE = path.resolve(process.env.UMBREL_STATE_DIR || path.join(os.homedir(), '.local/state/umbrel-mobile'))
 const MOBY_ROOT = process.env.MOBY_ROOT || path.join(os.homedir(),'moby-for-umbrel-on-android')
 const ENGINE_ROOT = process.env.UMBREL_ENGINE_DATA_DIR || path.join(os.homedir(),'.local/share/termux-engine')
 const ENGINE_BIN = path.join(MOBY_ROOT,'dist/termux-engine')
@@ -32,6 +32,7 @@ const PIDFILE = path.join(STATE, 'supervisor.json')
 const UPDATE_STATUS = path.join(STATE, 'update-status.json')
 const API_PORT = Number(process.env.UMBREL_API_PORT || 3001)
 const UI_PORT = Number(process.env.UMBREL_UI_PORT || 3000)
+const CONTROL_PORT = Number(process.env.UMBREL_CONTROL_PORT || 3020)
 let child
 let stopping = false
 let mdns
@@ -417,8 +418,8 @@ const controlServer=http.createServer((req,res)=>{
     }catch(e){res.writeHead(400).end('Bad request')}
   })
 })
-await new Promise((resolve,reject)=>{controlServer.once('error',reject);controlServer.listen(3020,'127.0.0.1',resolve)})
-line('[controle] Canal local de atualização ativo em 127.0.0.1:3020.')
+await new Promise((resolve,reject)=>{controlServer.once('error',reject);controlServer.listen(CONTROL_PORT,'127.0.0.1',resolve)})
+line('[controle] Canal local de atualização ativo em 127.0.0.1:'+CONTROL_PORT+'.')
 
 async function runCommand(input) {
   const [cmd,...args]=input.trim().split(/\s+/)
