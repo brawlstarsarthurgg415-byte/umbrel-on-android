@@ -58,11 +58,7 @@ async function termuxPidAlive(pid: number, binary: string) {
 // Poll /proc until QEMU really exits. A successful signal is not proof that
 // the guest stopped writing its disk, so callers must retain runtime files
 // until this returns true.
-export async function waitForTermuxPidExit(
-	isAlive: () => Promise<boolean>,
-	timeoutMs: number,
-	intervalMs = 100,
-) {
+export async function waitForTermuxPidExit(isAlive: () => Promise<boolean>, timeoutMs: number, intervalMs = 100) {
 	const deadline = Date.now() + Math.max(0, timeoutMs)
 	for (;;) {
 		if (!(await isAlive())) return true

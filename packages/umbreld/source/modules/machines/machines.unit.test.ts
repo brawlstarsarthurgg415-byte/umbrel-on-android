@@ -73,9 +73,7 @@ describe('Termux VM resource limits', () => {
 		expect(() => assertTermuxVmResourceChanges('arm64', {cores: 4}, true)).not.toThrow()
 		expect(() => assertTermuxVmResourceChanges('arm64', {memoryMb: 2_048}, true)).not.toThrow()
 		expect(() => assertTermuxVmResourceChanges('arm64', {cores: 8}, true)).toThrow('[termux-vm-cpu-limit]')
-		expect(() => assertTermuxVmResourceChanges('arm64', {memoryMb: 3_072}, true)).toThrow(
-			'[termux-vm-memory-limit]',
-		)
+		expect(() => assertTermuxVmResourceChanges('arm64', {memoryMb: 3_072}, true)).toThrow('[termux-vm-memory-limit]')
 	})
 
 	test('does not change the Linux host limits', () => {
