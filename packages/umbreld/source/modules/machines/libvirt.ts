@@ -86,8 +86,8 @@ async function probeTermuxKvm(qemu: string) {
 		{stdio: 'ignore', env: process.env},
 	)
 	const exited = new Promise<void>((resolve) => {
-		child.once('error', resolve)
-		child.once('exit', resolve)
+		child.once('error', () => resolve())
+		child.once('exit', () => resolve())
 	})
 	const initialized = await Promise.race([exited.then(() => false), setTimeout(350).then(() => true)])
 	if (!initialized) return false
