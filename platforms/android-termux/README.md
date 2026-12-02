@@ -45,7 +45,7 @@ curl -fsSL "https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-
 
 O lançador baixa um checkout separado e usa outras pastas para código, estado, logs, banco de dados e motor. Ele usa as portas 3110 (interface), 3111 (API) e 3041 (controle), sem substituir nem atualizar o comando Umbrel já instalado. O primeiro arranque instala as dependências Node do backend/UI e pode levar alguns minutos e usar vários GB de armazenamento. Para sair, digite `sair`.
 
-Abra `http://127.0.0.1:3100` no navegador do próprio telefone e procure **Machines / Máquinas**. O backend só anuncia o runtime se encontrar QEMU ARM64, qemu-img e firmware UEFI ARM64. Se ele aparecer, faça o primeiro teste com uma imagem Linux ARM64 pequena (por exemplo, Alpine Linux Server), 1 vCPU e 512 MB de RAM. O QEMU usa TCG quando o Android não permite KVM; isso pode ser mais lento que uma VM em computador.
+Abra `http://127.0.0.1:3110` no navegador do próprio telefone e procure **Machines / Máquinas**. O backend só anuncia o runtime se encontrar QEMU ARM64, qemu-img e firmware UEFI ARM64. Se ele aparecer, faça o primeiro teste com uma imagem Linux ARM64 pequena (por exemplo, Alpine Linux Server), 1 vCPU e 512 MB de RAM. O QEMU usa TCG quando o Android não permite KVM; isso pode ser mais lento que uma VM em computador.
 
 Este teste cobre o aplicativo original de VMs e o caminho QEMU. **Não habilita o VM-Lab compartilhado nem promete compatibilidade dos apps Docker do catálogo.** O teste de boot final ainda precisa ser feito no aparelho.
 
