@@ -43,6 +43,15 @@ const APP_TARGET_RECOVERY_COOLDOWN = 10_000
 const SERVER_CLOSE_GRACE_MS = 2000
 const IDLE_CONNECTION_SWEEP_MS = 100
 
+export async function readTermuxAppBackend(appId: string) {
+	const composeDataDirectory =
+		process.env.UMBREL_COMPOSE_DATA_DIR || `${process.env.HOME || ''}/.termux-engine`
+	const backend = await fse
+		.readJson(`${composeDataDirectory}/projects/${appId}/backend.json`)
+		.catch(() => null)
+	return backend?.backend === 'proot' || backend?.backend === 'vm-lab'
+}
+
 type AppIngressRoute = {
 	id: string
 	publicPort: number
@@ -612,21 +621,12 @@ export default class LanIngress {
 		}
 	}
 
-	private async isTermuxAppBackend(appId: string) {
-		const composeDataDirectory =
-			process.env.UMBREL_COMPOSE_DATA_DIR || `${process.env.HOME || ''}/.termux-engine`
-		const backend = await fse
-			.readJson(`${composeDataDirectory}/projects/${appId}/backend.json`)
-			.catch(() => null)
-		return backend?.backend === 'proot' || backend?.backend === 'vm-lab'
-	}
-
 	private async resolveAppTarget(appId: string, host: string, compose: ComposeFile | null) {
 		// PRoot services share Android's network namespace; VM Lab services
 		// publish APP_PORT through QEMU's loopback-only host forward. In both
 		// cases the host-side app gateway must target phone loopback, not a
 		// container IP that is private to the guest or unavailable to PRoot.
-		if (await this.isTermuxAppBackend(appId)) return '127.0.0.1'
+		if (await readTermuxAppBackend(appId)) return '127.0.0.1'
 		if (net.isIP(host)) return host
 
 		const directAddress = await this.inspectContainerAddress(host)
