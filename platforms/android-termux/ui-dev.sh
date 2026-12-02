@@ -31,6 +31,7 @@ if [[ ! -f "$ROOT/node_modules/@tsconfig/node22/tsconfig.json" ]]; then
   npm install --no-save --package-lock=false --ignore-scripts @tsconfig/node22@^22.0.0
 fi
 
+export UMBREL_ENGINE_DATA_DIR="${UMBREL_ENGINE_DATA_DIR:-$HOME/.local/share/termux-engine}"
 API_PORT="${UMBREL_API_PORT:-3001}"
 UI_PORT="${UMBREL_UI_PORT:-3000}"
 if curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1 || curl -fsS "http://127.0.0.1:${API_PORT}/trpc/system.online" >/dev/null 2>&1; then
