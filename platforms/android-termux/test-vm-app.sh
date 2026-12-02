@@ -62,7 +62,9 @@ VARS_FIRMWARE="$(find_firmware vars)" || fail "Firmware UEFI ARM64 (VARS) não e
 say "QEMU: $(qemu-system-aarch64 --version | head -n 1)"
 say "UEFI: $CODE_FIRMWARE"
 
- # Termux toybox df does not support GNU -P/-m flags. -k is portable and\n# reports 1 KiB blocks; divide available blocks by 1024 to get MiB.\nAVAILABLE_MB="$(df -k "$HOME" | awk 'END {if (NF >= 4) print int($4 / 1024)}')"
+# Termux toybox df does not support GNU -P/-m flags. -k is portable and
+# reports 1 KiB blocks; divide available blocks by 1024 to get MiB.
+AVAILABLE_MB="$(df -k "$HOME" | awk 'END {if (NF >= 4) print int($4 / 1024)}')"
 if [[ "${AVAILABLE_MB:-0}" =~ ^[0-9]+$ ]] && (( AVAILABLE_MB < 4500 )); then
   fail "Há apenas ${AVAILABLE_MB} MB livres. Libere pelo menos 4.5 GB antes de instalar as dependências da interface."
 fi
