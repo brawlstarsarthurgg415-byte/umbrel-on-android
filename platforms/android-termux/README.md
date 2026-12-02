@@ -40,7 +40,7 @@ O instalador usa `UMBREL_BRANCH` (por padrão, `android-termux`; para testar est
 No Termux nativo, cole este comando:
 
 ```sh
-curl -fsSL "https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/3b0d97232d34b104deb8acf5c10c56c53098a6b5/platforms/android-termux/test-vm-app.sh" | bash
+curl -fsSL "https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/7d82d5891849c6395a13b58c4ecaa87c24dbf61f/platforms/android-termux/test-vm-app.sh" | bash
 ```
 
 O lançador baixa um checkout separado e usa outras pastas para código, estado, logs, banco de dados e motor. Ele usa as portas 3110 (interface), 3111 (API) e 3041 (controle), sem substituir nem atualizar o comando Umbrel já instalado. O primeiro arranque instala as dependências Node do backend/UI e pode levar alguns minutos e usar vários GB de armazenamento. Para sair, digite `sair`.
