@@ -72,6 +72,8 @@ jobs:
           bash -n platforms/android-termux/runtime/full-diagnostics.sh
           bash -n platforms/android-termux/ui-dev.sh
           node --check platforms/android-termux/console.mjs
+          node --check platforms/android-termux/vm-lab/vm-lab.mjs
+          bash -n platforms/android-termux/tests/vm-lab-supervisor.test.sh
 
       - name: Test backup integrity and crash recovery
         run: bash platforms/android-termux/tests/backup-update-recovery.test.sh
@@ -86,6 +88,9 @@ jobs:
           node --check platforms/android-termux/runtime/process-utils.mjs
           node --test platforms/android-termux/tests/process-utils.test.mjs
 
+      - name: Smoke-test VM Lab supervisor CLI
+        run: bash platforms/android-termux/tests/vm-lab-supervisor.test.sh
+
       - name: Validate service example
         run: node -e "JSON.parse(require('node:fs').readFileSync('platforms/android-termux/runtime/examples/hello.json', 'utf8'))"
 
@@ -96,6 +101,9 @@ jobs:
         run: |
           test -s platforms/android-termux/README.md
           test -s platforms/android-termux/test-vm-app.sh
+          test -s platforms/android-termux/vm-lab/vm-lab.mjs
+          test -s platforms/android-termux/vm-lab/README.md
+          test -s platforms/android-termux/vm-lab/vm-lab.example.json
           test -s platforms/android-termux/machines-doctor.sh
           test -s platforms/android-termux/COMPATIBILITY.md
           test -s platforms/android-termux/runtime/README.md
