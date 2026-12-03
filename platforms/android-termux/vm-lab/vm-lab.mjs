@@ -47,7 +47,10 @@ async function main() {
     printStatus(status)
     return
   }
-  if (action === 'stop') {\n    printStatus(await request('/vm-lab/stop', 'POST', 60_000))\n    return\n  }\n  if (action === 'status') {
+  if (action === 'stop') {
+    printStatus(await request('/vm-lab/stop', 'POST', 60_000))
+    return
+  }\n  if (action === 'status') {
     printStatus(await request('/vm-lab/status'))
     return
   }
