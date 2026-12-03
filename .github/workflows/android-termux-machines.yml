@@ -1,0 +1,50 @@
+name: Android Termux machines (real QEMU)
+
+# Runs the Machines backend for Android against REAL QEMU processes and a real Linux kernel.
+# This proves the control logic and the networking design on a Linux host. It does NOT prove speed
+# or permissions on a phone: that still needs machines-probe.sh on the device.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packages/umbreld/source/modules/machines/**'
+      - 'platforms/android-termux/tests/make-test-initramfs.sh'
+      - '.github/workflows/android-termux-machines.yml'
+  push:
+    branches: ['feature/**', 'android-termux']
+    paths:
+      - 'packages/umbreld/source/modules/machines/**'
+      - 'platforms/android-termux/tests/make-test-initramfs.sh'
+      - '.github/workflows/android-termux-machines.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  machines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install QEMU, firmware, TPM and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-arm qemu-system-x86 qemu-utils qemu-efi-aarch64 ovmf swtpm busybox-static zstd cpio
+      - name: Install umbreld dependencies (no native build scripts)
+        run: npm install --ignore-scripts --no-audit --no-fund --prefix packages/umbreld
+      - name: Type check
+        run: npx tsc --noEmit -p packages/umbreld
+      - name: Build the tiny test Linux
+        id: linux
+        run: bash platforms/android-termux/tests/make-test-initramfs.sh "$RUNNER_TEMP/linux" | tee "$RUNNER_TEMP/linux.env"
+      - name: Machines tests (unit + real QEMU)
+        run: |
+          export $(cat "$RUNNER_TEMP/linux.env")
+          cd packages/umbreld
+          npx vitest --run --testTimeout 240000 \
+            source/modules/machines/termux-qemu-args.unit.test.ts \
+            source/modules/machines/termux-qemu.integration.test.ts \
+            source/modules/machines/termux-qemu-network.integration.test.ts
