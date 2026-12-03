@@ -1,6 +1,6 @@
 import {spawn, type ChildProcess} from 'node:child_process'
 import {constants} from 'node:fs'
-import {access, mkdir, open, realpath} from 'node:fs/promises'
+import {access, mkdir, open, realpath, rename, unlink, writeFile} from 'node:fs/promises'
 import nodePath from 'node:path'
 
 import {planAppRuntime, type AppRuntimeComponent, type AppRuntimePlan} from './runtime-components.ts'
@@ -34,6 +34,31 @@ type ManagedProcess = {
 export default class AndroidTermuxRuntimeSupervisor {
 	#processes = new Map<string, ManagedProcess>()
 	#starting = new Map<string, Promise<RuntimeProcessStatus>>()
+
+	#backendStatePath(appId: string) {
+		const root = process.env.UMBREL_COMPOSE_DATA_DIR || nodePath.join(process.env.HOME ?? '', '.termux-engine')
+		return nodePath.join(root, 'projects', appId, 'backend.json')
+	}
+
+	async #persistAppBackend(appId: string) {
+		const active = [...this.#processes.values()].filter(
+			({status}) => status.appId === appId && (status.state === 'starting' || status.state === 'running'),
+		)
+		const statePath = this.#backendStatePath(appId)
+		if (active.length === 0) {
+			await unlink(statePath).catch(() => {})
+			return
+		}
+		const backend = active.some(({status}) => status.runtime === 'qemu-vm')
+			? 'qemu-vm'
+			: active.some(({status}) => status.runtime === 'linux-userspace')
+				? 'proot'
+				: 'native-termux'
+		await mkdir(nodePath.dirname(statePath), {recursive: true, mode: 0o700})
+		const temporaryPath = `${statePath}.${process.pid}.tmp`
+		await writeFile(temporaryPath, JSON.stringify({backend}), {mode: 0o600})
+		await rename(temporaryPath, statePath)
+	}
 
 	#key(appId: string, componentId: string) {
 		return `${appId}:${componentId}`
@@ -259,6 +284,7 @@ export default class AndroidTermuxRuntimeSupervisor {
 			status.state = code === 0 || signal ? 'stopped' : 'error'
 			status.exitCode = code
 			if (signal) status.error = `Process exited from signal ${signal}`
+			void this.#persistAppBackend(appId).catch(() => {})
 		})
 		const spawned = new Promise<void>((resolve, reject) => {
 			child.once('spawn', () => {
@@ -274,6 +300,7 @@ export default class AndroidTermuxRuntimeSupervisor {
 		})
 		await log.close()
 		await spawned
+		await this.#persistAppBackend(appId)
 		return status
 	}
 
@@ -295,6 +322,7 @@ export default class AndroidTermuxRuntimeSupervisor {
 		if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
 		this.#processes.delete(key)
 		status.state = 'stopped'
+		await this.#persistAppBackend(appId)
 		return status
 	}
 

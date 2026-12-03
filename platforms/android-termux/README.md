@@ -40,7 +40,7 @@ O instalador usa `UMBREL_BRANCH` (por padrão, `android-termux`; para testar est
 No Termux nativo, cole este comando:
 
 ```sh
-curl -fsSL "https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/3b0d97232d34b104deb8acf5c10c56c53098a6b5/platforms/android-termux/test-vm-app.sh" | bash
+curl -fsSL "https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/7d82d5891849c6395a13b58c4ecaa87c24dbf61f/platforms/android-termux/test-vm-app.sh" | bash
 ```
 
 O lançador baixa um checkout separado e usa outras pastas para código, estado, logs, banco de dados e motor. Ele usa as portas 3110 (interface), 3111 (API) e 3041 (controle), sem substituir nem atualizar o comando Umbrel já instalado. O primeiro arranque instala as dependências Node do backend/UI e pode levar alguns minutos e usar vários GB de armazenamento. Para sair, digite `sair`.
@@ -172,3 +172,8 @@ Para o servidor original, use o comando `umbrel` do instalador. Não inicie duas
 6. Testes de falha/rollback no próprio Termux, incluindo pouco espaço, processo morto e interrupção durante atualização.
 
 Veja [COMPATIBILITY.md](COMPATIBILITY.md) e [MOBY_INTEGRATION.md](MOBY_INTEGRATION.md) para os detalhes técnicos.
+
+
+### VM Lab (guest Linux compartilhado)
+
+O supervisor inicial do VM Lab fica em `platforms/android-termux/vm-lab/`. Ele gerencia um único guest Linux ARM64 persistente via QEMU, com Docker API encaminhada somente para `127.0.0.1`. O guest precisa ser preparado previamente com Docker Engine; o supervisor não instala o sistema operacional nem habilita automaticamente todos os apps Docker. Consulte `vm-lab/README.md` e não trate a VM como pronta até `vm-lab status` mostrar a API Docker respondendo.

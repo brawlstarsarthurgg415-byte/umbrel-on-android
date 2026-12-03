@@ -31,6 +31,8 @@ if [[ ! -f "$ROOT/node_modules/@tsconfig/node22/tsconfig.json" ]]; then
   npm install --no-save --package-lock=false --ignore-scripts @tsconfig/node22@^22.0.0
 fi
 
+export UMBREL_ENGINE_DATA_DIR="${UMBREL_ENGINE_DATA_DIR:-$HOME/.local/share/termux-engine}"
+export UMBREL_COMPOSE_DATA_DIR="${UMBREL_COMPOSE_DATA_DIR:-$HOME/.termux-engine}"
 API_PORT="${UMBREL_API_PORT:-3001}"
 UI_PORT="${UMBREL_UI_PORT:-3000}"
 if curl -fsS "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1 || curl -fsS "http://127.0.0.1:${API_PORT}/trpc/system.online" >/dev/null 2>&1; then
@@ -75,7 +77,7 @@ if [[ "${UMBREL_USE_REAL_BACKEND:-0}" == "1" ]]; then
   else
     say "Termux Compose runtime is not installed; Docker-only apps remain disabled."
   fi
-  UMBREL_ANDROID_TERMUX=1 UMBREL_ANDROID_COMPOSE_RUNTIME="$COMPOSE_RUNTIME" UMBREL_UI_PROXY="http://127.0.0.1:3000" npm run start --prefix "$ROOT/packages/umbreld" -- \
+  UMBREL_ANDROID_TERMUX=1 UMBREL_ANDROID_COMPOSE_RUNTIME="$COMPOSE_RUNTIME" UMBREL_UI_PROXY="http://127.0.0.1:${UI_PORT}" npm run start --prefix "$ROOT/packages/umbreld" -- \
     --data-directory "${UMBREL_DATA_DIR:-$HOME/umbrel-data}" --port "$API_PORT" --log-level verbose &
   API_PID=$!
   READY=0
