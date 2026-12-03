@@ -38,7 +38,7 @@ async function main() {
   const action = process.argv[2] || 'help'
   if (action === 'help' || action === '--help') {
     console.log('Uso: node platforms/android-termux/vm-lab/vm-lab.mjs <doctor|start|status|stop>')
-    console.log('O Termux Engine provisiona e gerencia um único guest Debian ARM64 compartilhado.')
+    console.log('[VM Lab] O Termux Engine provisiona e gerencia um único guest Debian ARM64 compartilhado.')
     return
   }
   if (action === 'start') {
