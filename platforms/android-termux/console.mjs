@@ -329,7 +329,7 @@ function help() {
   line('  backup          Fazer backup local completo e verificado')
   line('  rollback [pasta] Restaurar o último backup (ou o indicado)')
   line('  reset CONFIRMAR  Fazer backup e reinstalar do zero')
-  line('  vm-lab <doctor|start|status> Gerenciar o guest Linux compartilhado')
+  line('  vm-lab <doctor|start|status|stop> Gerenciar o guest Linux compartilhado')
   line('  stop / desligar Encerrar Umbrel')
   line('  help / ajuda    Mostrar comandos')
   line('  sair / exit     Encerrar o Umbrel e fechar o console')
@@ -426,7 +426,7 @@ await new Promise((resolve,reject)=>{controlServer.once('error',reject);controlS
 line('[controle] Canal local de atualização ativo em 127.0.0.1:'+CONTROL_PORT+'.')
 
 async function runVmLab(action='status') {
-  if(!['doctor','start','status'].includes(action)) {
+  if(!['doctor','start','status','stop'].includes(action)) {
     line('[VM Lab] Uso: vm-lab doctor|start|status|stop')
     return
   }
