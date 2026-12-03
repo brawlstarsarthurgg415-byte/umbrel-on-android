@@ -265,8 +265,7 @@ export default class Umbreld {
 			if ((await this.store.get('appRepositories')) === undefined)
 				await this.store.set('appRepositories', [UMBREL_APP_STORE_REPO])
 			if ((await this.store.get('torEnabled')) === undefined) await this.store.set('torEnabled', false)
-			if ((await this.store.get('recentlyOpenedApps')) === undefined)
-				await this.store.set('recentlyOpenedApps', [])
+			if ((await this.store.get('recentlyOpenedApps')) === undefined) await this.store.set('recentlyOpenedApps', [])
 
 			// Files.start() also launches Linux-only services (Samba, mount
 			// watchers and external storage). Create only its harmless directory
@@ -283,9 +282,10 @@ export default class Umbreld {
 			await this.files.cloud.start({background: true}).catch((error) => {
 				this.logger.error('Failed to initialise Cloud compatibility state', error)
 			})
-			// Sync the official app registry on Android too. This only downloads
-			// manifests; app execution remains disabled until a runtime is validated.
+			// Sync the official app registry, then load installed app records. Apps.start()
+			// skips Docker on Termux and starts only apps with explicit runtimeComponents.
 			await this.appStore.start()
+			await this.apps.start()
 
 			await this.server.start()
 			this.logger.log('Original Umbreld tRPC server started in Android compatibility mode')

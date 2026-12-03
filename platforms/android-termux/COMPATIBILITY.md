@@ -50,12 +50,17 @@ The existing OS image builder is not an Android installer. Do not run `packages/
 - Mark apps as compatible only after checking their images, CPU architecture, ports, storage, permissions, and runtime requirements.
 - Do not promise that the full catalogue runs on Android.
 
-## Immediate next engineering tasks
+## Current implementation and remaining work
 
-1. Build and test the original UI on Termux ARM64.
-2. Inventory backend startup dependencies and split host-only modules from portable services.
-3. Add automated tests for the Termux platform layer.
-4. Prototype a no-root runtime and validate it on the target phone before integrating app installation.
+The Android branch now starts the original Umbreld HTTP/tRPC server and the original web UI in a restricted Termux profile. It loads installed app records without starting Docker, and runtime-component apps can be supervised independently as native Termux processes, PRoot Linux-userspace processes, or QEMU processes. The app settings UI exposes component status and start/stop controls. Apps without an explicit Termux runtime manifest remain unsupported and are rejected rather than silently sent to Docker.
+
+This is still experimental. The runtime supervisor probes whether the required PRoot, QEMU image utility and architecture-specific QEMU executables are present before marking a component supported. This is executable-presence detection, not a complete compatibility test: it does not boot a guest, validate its image, prove network reachability or measure performance. QEMU guest provisioning, console access, VM recovery after Umbreld restarts, and on-device performance testing remain incomplete. Installation and updates now use compact signed GitHub Releases rather than Git clones: the updater checks Ed25519, branch/repository identity, test attestations, SHA-256 assets, ARM64 ELF identity and a monotonic release counter, then applies the package with backup and rollback. A separate certification workflow signs the source manifest; a second workflow runs tests, cross-compiles the Android ARM64 Termux Engine and publishes the signed package. The signing environment secret and first certified package release still need owner setup before installation/update can pass verification.
+
+1. Validate fresh package installation, server startup, app restoration and process lifecycle on the target ARM64 Android device.
+2. Extend runtime capability checks beyond executable presence: validate QEMU machine/architecture support, image format/readability, storage headroom, port conflicts and a bounded guest boot smoke test before enabling a VM component.
+3. Complete QEMU guest provisioning, console, networking, persistent process supervision and restart recovery.
+4. Configure the `android-termux-release-signing` environment secret, issue and merge the first signed source-manifest PR, approve the package publishing workflow, and validate release installation/update/recovery.
+5. Audit all native Node dependencies against Android/Bionic and verify the complete startup path on-device.
 
 ## Acceptance criteria
 

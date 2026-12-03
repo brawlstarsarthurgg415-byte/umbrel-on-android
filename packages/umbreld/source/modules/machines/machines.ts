@@ -34,7 +34,9 @@ import {
 	type PortForward,
 } from './domain.ts'
 import LanBridge from './lan-bridge.ts'
+import {isAndroidTermux} from '../../platforms/android-termux.ts'
 import Libvirt, {QEMU_GIBIBYTE_BYTES, qemuImageFormatForPath, type QemuImageFormat} from './libvirt.ts'
+import TermuxQemu from './termux-qemu.ts'
 import {machineIdCandidate, slugifyMachineId} from './machine-id.ts'
 import {MACHINE_GUEST_HOST_ADDRESS, machineIpAddressSchema, nextMachineIpAddress} from './machine-network.ts'
 import MachineStore, {MAX_MACHINE_USB_DEVICE_ALIASES} from './machine-store.ts'
@@ -1114,11 +1116,15 @@ export default class Machines {
 		this.#umbreld = umbreld
 		this.logger = umbreld.logger.createChildLogger('machines')
 		this.#store = new MachineStore(umbreld.dataDirectory)
-		this.#libvirt = new Libvirt(umbreld)
+		// Android has no libvirtd, root, bridges or KVM for apps: QEMU is driven directly.
+		this.#libvirt = isAndroidTermux ? new TermuxQemu(umbreld) : new Libvirt(umbreld)
 		this.#lanBridge = new LanBridge(umbreld)
 		this.#guestApi = new MachineGuestApi({
-			host: MACHINE_GUEST_HOST_ADDRESS,
-			port: umbreld.port,
+			// On Android there is no 10.203.0.1 bridge address to bind. QEMU's user network maps that
+			// gateway address to the phone's loopback, so the API listens there on its own port
+			// (3001 is already the main server).
+			host: isAndroidTermux ? '127.0.0.1' : MACHINE_GUEST_HOST_ADDRESS,
+			port: isAndroidTermux ? Number(process.env.UMBREL_MACHINE_GUEST_API_PORT || umbreld.port + 10) : umbreld.port,
 			completeFirstBootSetup: (id, token) => this.completeFirstBootSetup(id, token),
 			logger: this.logger,
 		})
@@ -1139,7 +1145,7 @@ export default class Machines {
 			1_000,
 		)
 		this.logger.log(
-			`Machines ready (${this.#libvirt.available ? 'libvirt' : 'virtualization unavailable'}, ${this.#libvirt.kvmAvailable ? 'KVM' : 'TCG fallback'})`,
+			`Machines ready (${this.#libvirt.available ? (isAndroidTermux ? 'qemu' : 'libvirt') : 'virtualization unavailable'}, ${this.#libvirt.kvmAvailable ? 'KVM' : 'TCG fallback'})`,
 		)
 	}
 
@@ -2101,7 +2107,7 @@ export default class Machines {
 			const isIso = /\.iso$/i.test(source)
 			const unattended = !!sourceImage && !sourceImage.custom && sourceImage.requiresCredentials
 			const completionUrl = credentials.firstBootToken
-				? `http://${MACHINE_GUEST_HOST_ADDRESS}:${this.#umbreld.port}/api/machines/first-boot/${definition.id}/${credentials.firstBootToken}`
+				? `http://${MACHINE_GUEST_HOST_ADDRESS}:${this.#guestApi.port ?? this.#umbreld.port}/api/machines/first-boot/${definition.id}/${credentials.firstBootToken}`
 				: undefined
 			this.#installProgress.set(definition.id, 72)
 			await this.#emitMachines()

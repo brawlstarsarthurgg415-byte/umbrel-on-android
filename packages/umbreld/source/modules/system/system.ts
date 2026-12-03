@@ -509,11 +509,35 @@ export async function getCpuUsage(umbreld: Umbreld): Promise<{
 	machines: Array<{id: string; name: string; osId: string; used: number}>
 }> {
 	if (isAndroidTermux) {
-		// Android's Toybox `top` has a different interface from procps. Use the
-		// systeminformation procfs sampler for device-wide load; app attribution
-		// is unavailable because this mode has no Docker containers/cgroups.
-		const load = await systemInformation.currentLoad()
-		const totalUsed = Math.max(0, Math.min(100, load.currentLoad))
+		// Android's Toybox top reports a device-wide CPU summary, unlike procps.
+		// Prefer it because Android may deny Termux access to /proc/stat, which
+		// systeminformation.currentLoad() needs. Keep procfs as a fallback for
+		// Android builds whose top does not expose a parseable CPU summary.
+		let totalUsed: number | undefined
+		try {
+			const top = await $`top -b -n 1`
+			const idle = /([\\d.]+)%\\s*idle/i.exec(top.stdout)
+			if (idle) {
+				const idlePercent = Number(idle[1])
+				if (Number.isFinite(idlePercent) && idlePercent >= 0 && idlePercent <= 100) {
+					totalUsed = 100 - idlePercent
+				}
+			}
+		} catch {
+			// Fall back to procfs below when Toybox top is unavailable.
+		}
+		if (totalUsed === undefined) {
+			try {
+				const load = await systemInformation.currentLoad()
+				if (Number.isFinite(load.currentLoad)) {
+					totalUsed = Math.max(0, Math.min(100, load.currentLoad))
+				}
+			} catch {
+				// Report an explicit sampling error instead of returning NaN.
+			}
+		}
+		if (totalUsed === undefined)
+			throw new Error('Android CPU usage is unavailable: neither Toybox top nor /proc/stat could be read')
 		return {threads: os.cpus().length, totalUsed, system: totalUsed, apps: [], machines: []}
 	}
 
@@ -924,19 +948,21 @@ export async function getNetworkInterfaces(umbreld?: Umbreld): Promise<NetworkIn
 	if (isAndroidTermux) {
 		const configuredStaticSettings = (await umbreld?.store.get('settings.staticIp')) ?? {}
 		const wifiDevices = Object.entries(os.networkInterfaces()).filter(([name]) => /^wlan\d*$/.test(name))
-		return await Promise.all(wifiDevices.map(async ([device, addresses]) => {
-			const mac = (await fse.readFile(`/sys/class/net/${device}/address`, 'utf8').catch(() => '')).trim()
-			const ipv4 = addresses?.find((address) => address.family === 'IPv4' && !address.internal)
-			const iface: NetworkInterface = {id: device, mac, type: 'wifi', connected: Boolean(ipv4)}
-			const configured = mac ? configuredStaticSettings[mac] : undefined
-			if (configured) iface.configuredStaticSettings = configured
-			if (ipv4) {
-				iface.ip = ipv4.address
-				iface.subnetPrefix = ipv4.cidr ? Number(ipv4.cidr.split('/')[1]) : undefined
-				iface.ipMethod = 'dhcp'
-			}
-			return iface
-		}))
+		return await Promise.all(
+			wifiDevices.map(async ([device, addresses]) => {
+				const mac = (await fse.readFile(`/sys/class/net/${device}/address`, 'utf8').catch(() => '')).trim()
+				const ipv4 = addresses?.find((address) => address.family === 'IPv4' && !address.internal)
+				const iface: NetworkInterface = {id: device, mac, type: 'wifi', connected: Boolean(ipv4)}
+				const configured = mac ? configuredStaticSettings[mac] : undefined
+				if (configured) iface.configuredStaticSettings = configured
+				if (ipv4) {
+					iface.ip = ipv4.address
+					iface.subnetPrefix = ipv4.cidr ? Number(ipv4.cidr.split('/')[1]) : undefined
+					iface.ipMethod = 'dhcp'
+				}
+				return iface
+			}),
+		)
 	}
 	const {stdout: deviceOutput} = await $`nmcli --terse --fields DEVICE,TYPE,STATE,CONNECTION device status`
 	const configuredStaticSettings = (await umbreld?.store.get('settings.staticIp')) ?? {}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {open, mkdir, readFile, writeFile, unlink} from 'node:fs/promises'
+import {open, mkdir, readFile, writeFile, unlink, readdir, access} from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
@@ -9,10 +9,15 @@ import dgram from 'node:dgram'
 import http from 'node:http'
 import net from 'node:net'
 import {randomBytes} from 'node:crypto'
+import {isPidEntry, formatPidFile} from './runtime/process-utils.mjs'
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
 const SCRIPT = path.join(ROOT, 'platforms/android-termux/ui-dev.sh')
 const STATE = path.join(os.homedir(), '.local/state/umbrel-mobile')
+const MOBY_ROOT = process.env.MOBY_ROOT || path.join(os.homedir(),'moby-for-umbrel-on-android')
+const ENGINE_ROOT = process.env.UMBREL_ENGINE_DATA_DIR || path.join(os.homedir(),'.local/share/termux-engine')
+const ENGINE_BIN = path.join(MOBY_ROOT,'dist/termux-engine')
+const ENGINE_PIDFILE = path.join(ENGINE_ROOT,'engine.pid')
 const LOG = path.join(STATE, 'umbrel.log')
 const PIDFILE = path.join(STATE, 'supervisor.json')
 const UPDATE_STATUS = path.join(STATE, 'update-status.json')
@@ -122,7 +127,73 @@ async function saveState() {
   await mkdir(STATE,{recursive:true})
   await writeFile(PIDFILE,JSON.stringify({pid:child?.pid||null,startedAt:new Date().toISOString(),log:LOG},null,2))
 }
+async function findEnginePid() {
+  const entries=await readdir('/proc').catch(()=>[])
+  for(const entry of entries) {
+    if(!isPidEntry(entry)) continue
+    const cmd=await readFile('/proc/'+entry+'/cmdline','utf8').catch(()=> '')
+    if(cmd.includes(ENGINE_BIN) && cmd.includes(ENGINE_ROOT)) return Number(entry)
+  }
+  return null
+}
+async function enginePing() {
+  try { const response=await fetch('http://127.0.0.1:2375/_ping',{signal:AbortSignal.timeout(700)}); return response.ok }
+  catch { return false }
+}
+async function stopEngine() {
+  const pid=await findEnginePid()
+  if(!pid) {
+    if(await enginePing()) throw new Error('Termux Engine respondeu, mas não consegui identificar com segurança o processo. Não vou arquivar os dados enquanto ele pode estar ativo.')
+    try { await unlink(ENGINE_PIDFILE) } catch {}
+    return
+  }
+  line('[engine] Pausando o Termux Engine para proteger o snapshot...')
+  try { process.kill(pid,'SIGTERM') } catch {}
+  for(let i=0;i<50;i++) {
+    if(!(await findEnginePid())) break
+    await new Promise(resolve=>setTimeout(resolve,100))
+  }
+  const stillRunning=await findEnginePid()
+  if(stillRunning) {
+    try { process.kill(stillRunning,'SIGKILL') } catch {}
+    for(let i=0;i<20;i++) {
+      if(!(await findEnginePid())) break
+      await new Promise(resolve=>setTimeout(resolve,100))
+    }
+  }
+  if(await findEnginePid()) throw new Error('Não foi possível parar o Termux Engine; backup/rollback/reset cancelado.')
+  try { await unlink(ENGINE_PIDFILE) } catch {}
+}
+async function startEngine() {
+  if(await findEnginePid()) {
+    const pid=await findEnginePid()
+    await mkdir(ENGINE_ROOT,{recursive:true})
+    await writeFile(ENGINE_PIDFILE,formatPidFile(pid),{mode:0o600})
+    return
+  }
+  if(await enginePing()) {
+    line('[engine] Serviço já responde, mas não consegui identificar seu processo; não vou iniciar uma segunda instância.')
+    return
+  }
+  try { await access(ENGINE_BIN) } catch { line('[engine] Binário não instalado; seguindo sem o motor.'); return }
+  const proc=spawn(ENGINE_BIN,['--root',ENGINE_ROOT,'--listen','127.0.0.1:2375'],{detached:true,stdio:'ignore',env:process.env})
+  const spawnError=await new Promise(resolve=>{proc.once('spawn',()=>resolve(null));proc.once('error',resolve)})
+  if(spawnError) { line('[engine] Não foi possível iniciar o motor: '+spawnError.message); return }
+  proc.unref()
+  await mkdir(ENGINE_ROOT,{recursive:true})
+  await writeFile(ENGINE_PIDFILE,formatPidFile(proc.pid),{mode:0o600})
+  for(let i=0;i<50;i++) {
+    if(await enginePing()) { line('[engine] Termux Engine ativo.'); return }
+    if(proc.exitCode!==null) break
+    await new Promise(resolve=>setTimeout(resolve,200))
+  }
+  try { process.kill(proc.pid,'SIGTERM') } catch {}
+  try { await unlink(ENGINE_PIDFILE) } catch {}
+  line('[engine] Motor indisponível; Umbrel seguirá sem ele.')
+}
+
 async function start() {
+  await startEngine()
   if (child && child.exitCode===null) { line('[ok] Umbrel já está em execução.'); return }
   await mkdir(STATE,{recursive:true})
   const log=await open(LOG,'a')
@@ -189,6 +260,52 @@ async function errors(arg) {
   } catch { line('[erros] Ainda não existe log.') }
 }
 
+function runLocalScript(scriptName,args=[]) {
+  return new Promise((resolve,reject)=>{
+    const script=path.join(ROOT,'platforms/android-termux',scriptName)
+    const proc=spawn('bash',[script,...args],{cwd:ROOT,stdio:'inherit',env:process.env})
+    proc.once('error',reject)
+    proc.once('exit',(code,signal)=>resolve(code??(signal?128:1)))
+  })
+}
+async function createLocalBackup() {
+  await stop(true)
+  await stopEngine()
+  try {
+    const code=await runLocalScript('backup-mobile.sh')
+    if(code!==0) throw new Error('Backup falhou (código '+code+').')
+    line('[backup] Backup local verificado. Use "rollback" para restaurá-lo.')
+  } finally { await startEngine(); await start() }
+}
+async function rollbackLocalBackup(backupPath) {
+  await stop(true)
+  await stopEngine()
+  try {
+    const args=backupPath?[backupPath]:[]
+    const code=await runLocalScript('rollback-mobile-backup.sh',args)
+    if(code!==0) throw new Error('Rollback falhou (código '+code+').')
+    line('[rollback] Versão e dados restaurados do backup.')
+  } finally { await startEngine(); await start() }
+}
+async function resetInstallation(token) {
+  if(token!=='CONFIRMAR') {
+    line('[reset] Para apagar a instalação atual e reinstalar, digite exatamente: reset CONFIRMAR')
+    return
+  }
+  await stop(true)
+  await stopEngine()
+  const code=await runLocalScript('reset-mobile.sh')
+  if(code!==0) {
+    line('[reset] Reset não terminou. A instalação anterior foi preservada no arquivo de reset; tentando iniciar o que ainda estiver disponível.')
+    await startEngine().catch(error=>line('[engine] '+error.message))
+    await start().catch(error=>line('[start] '+error.message))
+    return
+  }
+  line('[reset] Instalação limpa concluída. Iniciando Umbrel...')
+  await startEngine()
+  await start()
+}
+
 function help() {
   line('\nComandos disponíveis:')
   line('  status          Estado do Umbrel e das portas')
@@ -196,6 +313,9 @@ function help() {
   line('  erros [n]       Últimas mensagens de erro')
   line('  start           Iniciar Umbrel')
   line('  restart         Reiniciar Umbrel')
+  line('  backup          Fazer backup local completo e verificado')
+  line('  rollback [pasta] Restaurar o último backup (ou o indicado)')
+  line('  reset CONFIRMAR  Fazer backup e reinstalar do zero')
   line('  stop / desligar Encerrar Umbrel')
   line('  help / ajuda    Mostrar comandos')
   line('  sair / exit     Encerrar o Umbrel e fechar o console')
@@ -209,29 +329,67 @@ async function runMobileUpdate(umbrelSha,mobySha) {
   line('[atualização] Atualização solicitada pela interface web.')
   let errorMessage=false
   try {
+    // Never launch the updater while the previous Umbrel process may still be
+    // mutating files. If it cannot stop cleanly, abort and let finally restart.
+    const previous=child
+    const previousExit=previous ? new Promise(resolve=>previous.once('exit',resolve)) : Promise.resolve()
     await stop(true)
+    if(previous && previous.exitCode===null) {
+      await Promise.race([previousExit,new Promise(resolve=>setTimeout(resolve,10_000))])
+      if(previous.exitCode===null) {
+        try { process.kill(-previous.pid,'SIGKILL') } catch { try { previous.kill('SIGKILL') } catch {} }
+        await Promise.race([previousExit,new Promise(resolve=>setTimeout(resolve,5_000))])
+      }
+      if(previous.exitCode===null) throw new Error('Umbrel não encerrou; atualização cancelada para evitar alterações concorrentes.')
+    }
+    await stopEngine()
     const log=await open(LOG,'a')
-    await log.write('\n===== Atualização iniciada '+new Date().toISOString()+' =====\n')
-    const updater=spawn('bash',[path.join(ROOT,'platforms/android-termux/update-mobile.sh')],{
-      cwd:ROOT,stdio:['ignore',log.fd,log.fd],env:{...process.env,UMBREL_EXPECTED_UMBREL_SHA:umbrelSha,UMBREL_EXPECTED_MOBY_SHA:mobySha}
-    })
-    await log.close()
-    await saveUpdateStatus({running:true,progress:20,description:'Executando atualização do Umbrel Mobile...',error:false,updaterPid:updater.pid})
-    const code=await new Promise(resolve=>updater.once('exit',resolve))
-    if(code!==0) {
-      errorMessage='A atualização falhou. O Umbrel Mobile tentou restaurar a versão anterior. Consulte os logs.'
-      line('[atualização] Falhou (código '+code+'). O atualizador tentou rollback; iniciando a versão disponível.')
-    } else {
-      line('[atualização] Código atualizado e motor recompilado.')
+    let updater
+    try {
+      await log.write('\n===== Atualização iniciada '+new Date().toISOString()+' =====\n')
+      updater=spawn('bash',[path.join(ROOT,'platforms/android-termux/update-mobile.sh')],{
+        cwd:ROOT,detached:true,stdio:['ignore',log.fd,log.fd],env:{...process.env,UMBREL_EXPECTED_UMBREL_SHA:umbrelSha,UMBREL_EXPECTED_MOBY_SHA:mobySha}
+      })
+      await saveUpdateStatus({running:true,progress:20,description:'Executando atualização protegida por backup...',error:false,updaterPid:updater.pid})
+      const code=await new Promise((resolve,reject)=>{
+        let timedOut=false
+        const timer=setTimeout(()=>{
+          timedOut=true
+          line('[atualização] Tempo limite de 20 minutos excedido; encerrando o atualizador com segurança.')
+          try { process.kill(-updater.pid,'SIGTERM') } catch { try { updater.kill('SIGTERM') } catch {} }
+          setTimeout(()=>{
+            if(updater.exitCode===null) {
+              try { process.kill(-updater.pid,'SIGKILL') } catch { try { updater.kill('SIGKILL') } catch {} }
+            }
+          },5_000).unref?.()
+        },20*60*1000)
+        updater.once('error',error=>{clearTimeout(timer);reject(error)})
+        updater.once('exit',(code,signal)=>{
+          clearTimeout(timer)
+          resolve(timedOut ? 124 : (code ?? (signal ? 128 : 1)))
+        })
+      })
+      if(code!==0) {
+        errorMessage=code===124
+          ? 'A atualização excedeu 20 minutos e foi interrompida. A recuperação automática será executada antes da próxima tentativa.'
+          : 'A atualização falhou. A recuperação automática restaurará o código anterior; consulte os logs.'
+        line('[atualização] Falhou (código '+code+').')
+      } else {
+        line('[atualização] Atualização validada e motor compilado.')
+      }
+    } finally {
+      await log.close()
     }
   } catch(e) {
     errorMessage='Erro durante a atualização: '+(e?.message||String(e))
     line('[atualização] '+(e?.stack||e))
   } finally {
     await saveUpdateStatus(errorMessage
-      ? {running:false,progress:0,description:'Falha na atualização',error:errorMessage}
+      ? {running:false,progress:0,description:'Falha na atualização; recuperação necessária',error:errorMessage}
       : {running:false,progress:100,description:'Atualização concluída',error:false})
     updateRunning=false
+    // Restore the engine and Umbrel even after timeout or rollback.
+    await startEngine()
     await start()
   }
 }
@@ -262,6 +420,9 @@ async function runCommand(input) {
     case 'erros': case 'errors': return errors(args[0])
     case 'start': case 'iniciar': return start()
     case 'restart': case 'reiniciar': await stop(); return start()
+    case 'backup': case 'backup-now': return createLocalBackup()
+    case 'rollback': case 'restore': return rollbackLocalBackup(args.join(' ')||undefined)
+    case 'reset': return resetInstallation(args[0])
     case 'stop': case 'desligar': return stop()
     case 'help': case 'ajuda': return help()
     case 'sair': case 'exit': case 'quit': await stop(); stopping=true; return
