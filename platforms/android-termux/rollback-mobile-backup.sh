@@ -1,6 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -Eeuo pipefail
 ROOT="${UMBREL_ROOT:-$HOME/umbrel-on-android}"
+SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOBY_ROOT="${MOBY_ROOT:-$HOME/moby-for-umbrel-on-android}"
 DATA_DIR="${UMBREL_DATA_DIR:-$HOME/umbrel-data}"
 ENGINE_DATA_DIR="${UMBREL_ENGINE_DATA_DIR:-$HOME/.local/share/termux-engine}"
@@ -13,7 +14,7 @@ say(){ echo "[rollback] $*"; }
 (cd "$TARGET" && sha256sum -c SHA256SUMS) || die "Checksum inválido; nada foi restaurado."
 TARGET="$(cd "$TARGET" && pwd)"
 say "Criando backup de segurança do estado atual..."
-bash "$ROOT/platforms/android-termux/backup-mobile.sh"
+bash "$SELF_DIR/backup-mobile.sh"
 (cd "$TARGET" && sha256sum -c SHA256SUMS) || die "Backup escolhido mudou ou está corrompido."
 EXPECTED_ROOT="$(sed -n 's/^umbrel_root=//p' "$TARGET/manifest.txt" | head -n1)"
 EXPECTED_MOBY="$(sed -n 's/^moby_root=//p' "$TARGET/manifest.txt" | head -n1)"
