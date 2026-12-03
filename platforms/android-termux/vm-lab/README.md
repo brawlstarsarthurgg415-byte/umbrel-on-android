@@ -23,7 +23,7 @@ não deve iniciar um segundo QEMU nem exigir um disco criado manualmente.
 
 Na console do Umbrel:
 
-- `vm-lab status` — mostra o estado do guest.
+- `vm-lab status` — mostra o estado do guest.\n- `vm-lab stop` — desliga o guest sem apagar o disco nem os dados persistentes.
 - `vm-lab doctor` — verifica se o guest está pronto.
 - `vm-lab start` — solicita o provisionamento/boot. A primeira inicialização
   pode demorar bastante por causa do download e instalação do Docker.
