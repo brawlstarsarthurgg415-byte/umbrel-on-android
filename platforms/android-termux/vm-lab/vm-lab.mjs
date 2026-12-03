@@ -37,7 +37,7 @@ function printStatus(status) {
 async function main() {
   const action = process.argv[2] || 'help'
   if (action === 'help' || action === '--help') {
-    console.log('Uso: node platforms/android-termux/vm-lab/vm-lab.mjs <doctor|start|status>')
+    console.log('Uso: node platforms/android-termux/vm-lab/vm-lab.mjs <doctor|start|status|stop>')
     console.log('O Termux Engine provisiona e gerencia um único guest Debian ARM64 compartilhado.')
     return
   }
@@ -47,7 +47,7 @@ async function main() {
     printStatus(status)
     return
   }
-  if (action === 'status') {
+  if (action === 'stop') {\n    printStatus(await request('/vm-lab/stop', 'POST', 60_000))\n    return\n  }\n  if (action === 'status') {
     printStatus(await request('/vm-lab/status'))
     return
   }
