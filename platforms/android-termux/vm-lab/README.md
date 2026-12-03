@@ -9,7 +9,7 @@ não deve iniciar um segundo QEMU nem exigir um disco criado manualmente.
 - A primeira inicialização baixa a imagem cloud verificada e usa cloud-init
   para configurar Docker Engine, Docker Compose, SSH e suporte binfmt para
   imagens AMD64.
-- A pasta HOME do Termux é compartilhada com o guest por 9p.
+- Somente `~/umbrel-data` (ou o caminho definido em `UMBREL_DATA_DIR`) é compartilhado com o guest por 9p; o restante do HOME do Termux permanece privado.
 - O Docker API proxy e as portas publicadas ficam vinculados ao loopback do
   telefone; o daemon Docker do guest não é exposto diretamente à LAN.
 - O Termux Compose decide o backend por aplicativo: projetos PRoot-safe
