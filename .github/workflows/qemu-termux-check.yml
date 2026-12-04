@@ -1,0 +1,31 @@
+name: Android Termux QEMU TCG checks
+
+on:
+  push:
+    branches: [android-termux-qemu-tcg]
+    paths:
+      - 'platforms/android-termux/**'
+      - '.github/workflows/qemu-termux-check.yml'
+  pull_request:
+    branches: [android-termux]
+
+permissions:
+  contents: read
+
+jobs:
+  shell-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shell syntax
+        run: |
+          bash -n platforms/android-termux/qemu-vm.sh
+          bash -n platforms/android-termux/install.sh
+          bash -n platforms/android-termux/doctor.sh
+      - name: Validate help and safe refusal outside Termux
+        run: |
+          bash platforms/android-termux/qemu-vm.sh help
+          if bash platforms/android-termux/qemu-vm.sh status test-vm; then
+            echo "Expected non-Termux environment to be rejected"
+            exit 1
+          fi

@@ -20,6 +20,11 @@ pkg update -y
 say "Instalando ferramentas básicas..."
 pkg install -y nodejs-lts git curl jq openssl-tool rsync
 
+say "Instalando emulador ARM64 por software (QEMU TCG)..."
+if ! pkg install -y qemu-system-aarch64-headless qemu-utils; then
+  say "AVISO: QEMU não foi instalado pelo repositório atual. Consulte QEMU_TCG.md e verifique os repositórios do Termux."
+fi
+
 mkdir -p "$HOME/.local/share/umbrel-termux"
 mkdir -p "$HOME/.config/umbrel-termux"
 
