@@ -23,7 +23,24 @@ import Libvirt, {
 	qemuImageFormatForPath,
 	qemuImageInfoArguments,
 	supportsVirglGraphics,
+	waitForTermuxPidExit,
 } from './libvirt.ts'
+
+describe('Termux QEMU process exit wait', () => {
+	test('waits until the process is actually gone', async () => {
+		const isAlive = vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+		await expect(waitForTermuxPidExit(isAlive, 1_000, 0)).resolves.toBe(true)
+		expect(isAlive).toHaveBeenCalledTimes(3)
+	})
+
+	test('reports a process that survives its shutdown deadline', async () => {
+		const isAlive = vi.fn().mockResolvedValue(true)
+
+		await expect(waitForTermuxPidExit(isAlive, 0)).resolves.toBe(false)
+		expect(isAlive).toHaveBeenCalledOnce()
+	})
+})
 
 const execaMock = vi.hoisted(() =>
 	vi.fn(async (_command?: string, _arguments?: string[], _options?: Record<string, unknown>) => ({

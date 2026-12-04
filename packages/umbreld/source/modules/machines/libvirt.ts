@@ -54,6 +54,23 @@ async function termuxPidAlive(pid: number, binary: string) {
 	const cmd = await fsp.readFile('/proc/' + pid + '/cmdline', 'utf8').catch(() => '')
 	return cmd.includes(nodePath.basename(binary))
 }
+
+// A process is not stopped merely because a signal was sent. Keep its PID
+// record and runtime files until /proc confirms that QEMU has actually exited;
+// otherwise a later start could reuse the same disk while the old VM is alive.
+export async function waitForTermuxPidExit(
+	isAlive: () => Promise<boolean>,
+	timeoutMs: number,
+	intervalMs = 250,
+) {
+	const deadline = Date.now() + Math.max(0, timeoutMs)
+	while (await isAlive()) {
+		const remaining = deadline - Date.now()
+		if (remaining <= 0) return false
+		await setTimeout(Math.min(intervalMs, remaining))
+	}
+	return true
+}
 const LAN_INTERFACE_WAIT_MS = 30_000
 const MANAGED_DOCKER_USER_RULE_TARGET = ['-m', 'comment', '--comment', 'umbrel-machines', '-j', 'ACCEPT']
 // Docker loads br_netfilter, which sends frames crossing any bridge through
@@ -1502,17 +1519,45 @@ export default class Libvirt {
 		const pidFile = nodePath.join(runtime, 'qemu.pid')
 		const pid = Number((await fsp.readFile(pidFile, 'utf8').catch(() => '')).trim())
 		const qemu = termuxBinary('qemu-system-aarch64')
-		if (!(await termuxPidAlive(pid, qemu))) {
+		const isAlive = () => termuxPidAlive(pid, qemu)
+		if (!(await isAlive())) {
 			await fse.remove(pidFile)
+			await fse.remove(nodePath.join(runtime, 'qemu.paused'))
 			return
 		}
 
-		if (!force) await this.#termuxQmp(id, 'system_powerdown').catch(() => {})
-		const deadline = Date.now() + (force ? 2_000 : timeout)
-		while (Date.now() < deadline && (await termuxPidAlive(pid, qemu))) {
-			await setTimeout(250)
+		if (!force) {
+			await this.#termuxQmp(id, 'system_powerdown').catch(() => {})
+			if (await waitForTermuxPidExit(isAlive, timeout)) {
+				await fse.remove(pidFile)
+				await fse.remove(nodePath.join(runtime, 'qemu.paused'))
+				return
+			}
+
+			// QMP powerdown can fail when the guest is frozen or its QMP socket
+			// disappeared. Try a normal process termination before using SIGKILL.
+			try {
+				process.kill(pid, 'SIGTERM')
+			} catch {
+				// Re-check /proc below; ESRCH means it may already have exited.
+			}
+			if (await waitForTermuxPidExit(isAlive, 5_000)) {
+				await fse.remove(pidFile)
+				await fse.remove(nodePath.join(runtime, 'qemu.paused'))
+				return
+			}
 		}
-		if (await termuxPidAlive(pid, qemu)) process.kill(pid, force ? 'SIGKILL' : 'SIGTERM')
+
+		try {
+			process.kill(pid, 'SIGKILL')
+		} catch {
+			// Re-check /proc below rather than assuming the signal succeeded.
+		}
+		if (!(await waitForTermuxPidExit(isAlive, 5_000))) {
+			// Do not delete the PID or runtime directory while QEMU may still be
+			// writing its disk. A later retry can safely finish the shutdown.
+			throw new Error('[termux-qemu-stop-timeout] QEMU is still running; machine files were preserved')
+		}
 		await fse.remove(pidFile)
 		await fse.remove(nodePath.join(runtime, 'qemu.paused'))
 	}
