@@ -40,7 +40,7 @@ To achieve our vision, we're building a new kind of a home server OS. Just like 
 
 <p align="center">
   <h1 align="center">umbrelOS 2.0</h1>
-  <img width="3840" height="2880" alt="bento 2 0" src="https://github.com/user-attachments/assets/a183106e-7d8a-4b84-bd7b-4cd06c9ff148" />
+  <img width="3840" height="2880" alt="umbrelOS 2.0 features, with the FailSafe tile replaced by Umbrel on Android" src="./assets/umbrelos-2-bento-android.webp" />
 </p>
 
 umbrelOS 2.0 is out now, and it's the biggest update to umbrelOS yet. [Watch the keynote](https://youtu.be/lBsKk_NNg2A) or read the [full release notes](https://github.com/getumbrel/umbrel/releases/tag/2.0.0).
@@ -48,7 +48,8 @@ umbrelOS 2.0 is out now, and it's the biggest update to umbrelOS yet. [Watch the
 - **Photos:** photos and videos on your Umbrel show up in the new Photos app, and [Umbrel for iPhone](https://link.umbrel.com/ios-app) backs up your entire camera roll automatically.
 - **Machines:** run Windows, Ubuntu, Debian, Android, and more right inside your Umbrel, with the full desktop in a browser tab.
 - **Multi-user:** everyone in your household gets their own account, home screen, and private home folder. Share only the apps and folders you choose.
-- **Storage Manager:** combine multiple internal drives into one space.\n- **Umbrel on Android:** bring the Umbrel experience to Android devices.
+- **Storage Manager:** combine multiple internal drives into one space.
+- **Umbrel on Android:** bring the Umbrel experience to Android devices.
 - **AI agents:** connect any AI agent to the built-in MCP server to install apps, organize files, or troubleshoot issues, with only the access you allow.
 - **GPU acceleration:** apps like Ollama and Jellyfin can use NVIDIA, AMD, and Intel GPUs, including Thunderbolt eGPUs.
 - **Bring your cloud home:** import your files from Google Drive, Dropbox, OneDrive, iCloud, and more in one go, or keep them backing up continuously.
