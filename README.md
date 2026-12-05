@@ -40,7 +40,7 @@ To achieve our vision, we're building a new kind of a home server OS. Just like 
 
 <p align="center">
   <h1 align="center">umbrelOS 2.0</h1>
-  <img width="3840" height="2880" alt="bento 2 0" src="./assets/umbrelos-2-bento-android.webp" />
+  <img width="3840" height="2880" alt="bento 2 0" src="https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/master/assets/umbrelos-2-bento-android.webp" />
 </p>
 
 umbrelOS 2.0 is out now, and it's the biggest update to umbrelOS yet. [Watch the keynote](https://youtu.be/lBsKk_NNg2A) or read the [full release notes](https://github.com/getumbrel/umbrel/releases/tag/2.0.0).
