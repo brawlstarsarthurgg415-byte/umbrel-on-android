@@ -97,6 +97,7 @@ services:
   smoke:
     image: alpine:3.20
     command: ["sh", "-c", "sleep 30"]
+    restart: on-failure
 YAML
 cleanup_smoke() {
   "$BIN/ucompose" --project-name umbrel-kaggle-smoke --file "$SMOKE/compose.yaml" down >/dev/null 2>&1 || true
