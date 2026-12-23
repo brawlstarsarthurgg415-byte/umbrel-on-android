@@ -18,13 +18,45 @@ if [[ ! -x "$NODE_PREFIX/bin/node" ]]; then
   tar -xJf "$STATE/node.tar.xz" -C "$NODE_PREFIX" --strip-components=1
   rm -f "$STATE/node.tar.xz"
 fi
-export PATH="$NODE_PREFIX/bin:$PATH"
+
+# The userland runtime is optional and test-gated: failures leave the native UI/API intact.
+export PATH="$STATE/bin:$NODE_PREFIX/bin:$PATH"
+export PYTHONPATH="$STATE/udocker-python${PYTHONPATH:+:$PYTHONPATH}"
+export UDOCKER_DIR="$STATE/udocker"
+export UCOMPOSE_ALLOW_ROOT=1
+export UCOMPOSE_UDOCKER="$STATE/udocker-python/bin/udocker"
+if [[ "${UMBREL_KAGGLE_USERLAND_COMPOSE:-1}" == "1" ]]; then
+  if ! bash "$ROOT/kaggle/setup-userland-compose.sh" >"$STATE/userland-compose.log" 2>&1; then
+    echo "Userland Compose smoke test failed; app installs remain disabled. See $STATE/userland-compose.log"
+    tail -40 "$STATE/userland-compose.log" || true
+  fi
+fi
+
 cd "$ROOT"
 if [[ ! -x packages/ui/node_modules/.bin/vite ]]; then npm --prefix packages/ui ci --no-audit --no-fund; fi
 if [[ ! -d packages/umbreld/node_modules ]]; then npm --prefix packages/umbreld ci --no-audit --no-fund; fi
+
+# Restart Umbreld when the userland runtime has just become available so its app-script
+# subprocesses inherit the udocker/ucompose PATH and configuration.
+if [[ -f "$STATE/userland-compose.ok" && -f "$STATE/backend.pid" ]]; then
+  backend_pid="$(cat "$STATE/backend.pid" 2>/dev/null || true)"
+  if [[ "$backend_pid" =~ ^[0-9]+$ ]] && kill -0 "$backend_pid" 2>/dev/null; then
+    cmdline="$(tr '\0' ' ' < "/proc/$backend_pid/cmdline" 2>/dev/null || true)"
+    if [[ "$cmdline" == *"$ROOT/packages/umbreld/source/cli.ts"* ]]; then
+      kill -TERM "$backend_pid" 2>/dev/null || true
+      for _ in $(seq 1 20); do
+        kill -0 "$backend_pid" 2>/dev/null || break
+        sleep 0.5
+      done
+    fi
+  fi
+fi
+
+export UMBREL_KAGGLE_NATIVE=1
+export UMBREL_DATA_DIR="$DATA"
+export UMBREL_UI_PROXY=http://127.0.0.1:3000
 if ! curl -fsS http://127.0.0.1:3001/trpc/system.online >/dev/null 2>&1; then
-  UMBREL_KAGGLE_NATIVE=1 UMBREL_DATA_DIR="$DATA" UMBREL_UI_PROXY=http://127.0.0.1:3000 \
-    nohup "$NODE_PREFIX/bin/node" "$ROOT/packages/umbreld/source/cli.ts" --data-directory "$DATA" --port 3001 --log-level normal \
+  nohup "$NODE_PREFIX/bin/node" "$ROOT/packages/umbreld/source/cli.ts" --data-directory "$DATA" --port 3001 --log-level normal \
     >"$STATE/backend.log" 2>&1 < /dev/null &
   echo $! > "$STATE/backend.pid"
 fi
@@ -45,5 +77,10 @@ echo "UI: http://127.0.0.1:3000/"
 echo "API: http://127.0.0.1:3001/"
 echo "Data: $DATA"
 echo "Logs: $STATE/ui.log and $STATE/backend.log"
+if [[ -f "$STATE/userland-compose.ok" ]]; then
+  echo "uDocker/ucompose: smoke tests passed; limited Compose mode enabled."
+  echo "Only apps compatible with shared host networking and prebuilt images can run."
+else
+  echo "uDocker/ucompose: not available; Docker-based app installs remain disabled."
+fi
 echo "Open port 3000 through Kaggle's notebook port proxy."
-echo "Docker/Compose app workloads are unavailable without a real Docker daemon."
