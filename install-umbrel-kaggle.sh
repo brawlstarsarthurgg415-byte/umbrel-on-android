@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 REPO="https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android.git"
-BRANCH="feature/umbrel-kaggle"
+BRANCH="feature/kaggle-udocker-compose"
 DEST="${UMBREL_HOME:-/kaggle/working/umbrel-on-android}"
 if [[ ! -d /kaggle/working ]]; then
   echo "Execute este instalador dentro de um Kaggle Notebook." >&2
