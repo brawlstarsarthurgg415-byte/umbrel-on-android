@@ -141,6 +141,7 @@ fi""",
     )
     script = require_replace(
         "Kaggle Compose compatibility gate",
+        script,
         """  local app_runtime_compose_file="${app_compose_file}"
 
   local -r umbrel_env_file="${UMBREL_ROOT}/.env"""
