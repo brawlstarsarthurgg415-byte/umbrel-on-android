@@ -3,8 +3,20 @@ set -Eeuo pipefail
 REPO="https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android.git"
 BRANCH="feature/umbrel-kaggle"
 DEST="${UMBREL_HOME:-/kaggle/working/umbrel-on-android}"
-if [[ ! -d /kaggle/working ]]; then echo "Execute este instalador dentro de um Kaggle Notebook." >&2; exit 1; fi
-if [[ -e "$DEST" ]]; then echo "A pasta $DEST já existe; não vou sobrescrever seus dados."; echo "Para atualizar, entre nela e execute git pull."; exit 2; fi
-git clone --depth 1 --branch "$BRANCH" "$REPO" "$DEST"
+if [[ ! -d /kaggle/working ]]; then
+  echo "Execute este instalador dentro de um Kaggle Notebook." >&2
+  exit 1
+fi
+if [[ -e "$DEST" ]]; then
+  if [[ ! -d "$DEST/.git" ]]; then
+    echo "A pasta $DEST existe, mas não é um clone Git do Umbrel." >&2
+    exit 2
+  fi
+  git -C "$DEST" fetch --depth 1 origin "$BRANCH"
+  git -C "$DEST" checkout "$BRANCH"
+  git -C "$DEST" pull --ff-only origin "$BRANCH"
+else
+  git clone --depth 1 --branch "$BRANCH" "$REPO" "$DEST"
+fi
 python3 "$DEST/kaggle/umbrel_kaggle.py"
 bash "$DEST/kaggle/start-umbrel-kaggle.sh"
