@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def require_replace(label: str, source: str, old: str, new: str, expected: int = 1) -> str:
     found = source.count(old)
-    if found == 0 and source.count(new) == expected:
-        return source  # Idempotent: an earlier startup already applied this patch.
+    if source.count(new) == expected:
+        return source  # Idempotent, including replacements that retain the old line.
     if found != expected:
         raise RuntimeError(f"{label}: expected {expected} matching block(s), found {found}")
     return source.replace(old, new)
