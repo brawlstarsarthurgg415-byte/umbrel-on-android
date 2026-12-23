@@ -203,6 +203,7 @@ fi""",
   fi
 
   # Now apply templates""",
+        expected=2,
     )
     script = require_replace(
         "Kaggle app gateway loopback",
