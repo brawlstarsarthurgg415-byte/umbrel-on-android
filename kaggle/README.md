@@ -27,6 +27,10 @@ O instalador agora tenta preparar automaticamente uma alternativa sem daemon:
 
 **Não é Docker Engine e não executa todos os apps do Umbrel.** Os containers compartilham a rede do host: não há redes isoladas, DNS entre serviços nem publicação/isolamento de portas Docker. Também não há build de imagens, políticas de restart ou sidecars Tor. Apps com serviços múltiplos que dependem de nomes de serviço, redes próprias ou portas conflitantes podem falhar. O app precisa fornecer imagens pré-construídas e funcionar em rede compartilhada.
 
+## Segurança
+
+O Kaggle executa o notebook como root, então o instalador precisa usar `udocker --allow-root`. **Isso não oferece isolamento de segurança equivalente ao Docker.** Um aplicativo pode acessar arquivos e recursos disponíveis ao processo do notebook. Instale somente imagens de fontes confiáveis; não use esse modo para testar imagens aleatórias ou aplicativos desconhecidos. Para aplicativos não confiáveis, use um host com Docker Engine e isolamento real.
+
 O projeto alternativo ucompose é mantido em [jimkardy/ucompose-for-udocker](https://github.com/jimkardy/ucompose-for-udocker), e o runtime em [indigo-dc/udocker](https://github.com/indigo-dc/udocker). O aviso MIT de ucompose está em `kaggle/third-party/ucompose-LICENSE`.
 
 ## Diagnóstico
