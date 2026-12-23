@@ -28,7 +28,7 @@ if ! curl -fsS http://127.0.0.1:3001/trpc/system.online >/dev/null 2>&1; then
     >"$STATE/backend.log" 2>&1 < /dev/null &
   echo $! > "$STATE/backend.pid"
 fi
-if ! pgrep -af '[p]ackages/ui/node_modules/\.bin/vite --host 0.0.0.0 --port 3000' >/dev/null; then
+if ! pgrep -af '[v]ite/bin/vite.js --host 0.0.0.0 --port 3000' >/dev/null; then
   (cd "$ROOT/packages/ui" && UMBREL_TERMUX_UI=1 UMBREL_API_ORIGIN=http://127.0.0.1:3001 \
     nohup "$NODE_PREFIX/bin/node" "$ROOT/packages/ui/node_modules/vite/bin/vite.js" --host 0.0.0.0 --port 3000 --strictPort \
     >"$STATE/ui.log" 2>&1 < /dev/null &)
