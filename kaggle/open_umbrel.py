@@ -29,7 +29,7 @@ def main() -> int:
     if not base:
         print("Não encontrei o endereço-base do Jupyter. Execute este arquivo dentro do Kaggle Notebook.")
         return 1
-    target = base + ("3000/" if base.endswith("/proxy") or base.endswith("/proxy/") else "/proxy/3000/")
+    target = base.rstrip("/") + "/3000/" if base.rstrip("/").endswith("/proxy") else base.rstrip("/") + "/proxy/3000/"
     try:
         from IPython.display import HTML, display
         display(HTML(
