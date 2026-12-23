@@ -144,7 +144,7 @@ fi""",
         script,
         """  local app_runtime_compose_file="${app_compose_file}"
 
-  local -r umbrel_env_file="${UMBREL_ROOT}/.env"""
+  local -r umbrel_env_file="${UMBREL_ROOT}/.env""",
         """  local app_runtime_compose_file="${app_compose_file}"
 
   # The userland runtime has one shared host network; fail early instead of
