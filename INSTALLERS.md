@@ -22,7 +22,7 @@ Em uma célula de código do Kaggle Notebook:
 
 O alvo Kaggle executa a interface e o backend nativamente. Não usa KVM. O instalador também tenta habilitar um runtime comunitário sem daemon (udocker + ucompose); ele só habilita a integração com a App Store quando os testes de imagem e Compose passam.
 
-**Compatibilidade parcial:** udocker/ucompose não são substitutos completos do Docker Engine. Não oferecem redes isoladas, publicação de portas, build de imagens nem políticas de restart. Apenas apps que funcionam com imagens pré-construídas e rede compartilhada podem executar. Se o teste automático falhar, o painel permanece disponível, mas a instalação dos apps Docker fica desativada.
+**Compatibilidade parcial:** udocker/ucompose não são substitutos completos do Docker Engine. Não oferecem redes isoladas, publicação de portas, build de imagens nem políticas de restart. Apenas apps que funcionam com imagens pré-construídas e rede compartilhada podem executar. Se o teste automático falhar, o painel permanece disponível, mas a instalação dos apps Docker fica desativada. Como o Kaggle executa o notebook como root e o udocker não é uma barreira de segurança robusta, instale somente imagens de fontes confiáveis; para imagens desconhecidas, use um host com Docker Engine.
 
 Após a instalação, abra o painel executando:
 
