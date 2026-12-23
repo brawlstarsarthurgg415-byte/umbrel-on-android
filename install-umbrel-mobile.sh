@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 REPO="https://github.com/brawlstarsarthurgg415-byte/umbrel-on-android.git"
-BRANCH="feature/umbrel-kaggle"
+BRANCH="feature/kaggle-udocker-compose"
 DEST="${UMBREL_HOME:-$HOME/umbrel-mobile}"
 if [[ "${PREFIX:-}" != "/data/data/com.termux/files/usr" && "${PREFIX:-}" != "/data/user/0/com.termux/files/usr" ]]; then
   echo "Este instalador é para o Termux nativo do Android." >&2
