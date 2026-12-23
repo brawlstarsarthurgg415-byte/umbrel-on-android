@@ -1,6 +1,6 @@
 # Instaladores Umbrel Mobile e Umbrel Kaggle
 
-Os instaladores baixam o projeto oficial deste repositório, na branch `feature/umbrel-kaggle`, e preparam as dependências de cada ambiente. Eles não apagam diretórios existentes.
+Os instaladores baixam este repositório e preparam as dependências de cada ambiente. Eles não apagam diretórios de destino existentes.
 
 ## Umbrel Mobile (Android / Termux)
 
@@ -10,21 +10,28 @@ No Termux nativo (não dentro do Ubuntu/proot):
 curl -fsSL https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/feature/umbrel-kaggle/install-umbrel-mobile.sh | bash
 ```
 
-O instalador chama o instalador Android/Termux já mantido em `platforms/android-termux/install.sh`. Ele prepara as dependências do host e o QEMU; a execução da VM e a validação dos serviços são etapas separadas.
+O instalador chama o instalador Android/Termux mantido em `platforms/android-termux/install.sh`. Ele prepara as dependências do host e o runtime móvel do projeto; o diagnóstico em `platforms/android-termux/doctor.sh` mostra os recursos disponíveis no aparelho.
 
 ## Umbrel Kaggle
 
 Em uma célula de código do Kaggle Notebook:
 
-```bash
-!curl -fsSL https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/feature/umbrel-kaggle/install-umbrel-kaggle.sh | bash
+```python
+!curl -fsSL https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/feature/kaggle-udocker-compose/install-umbrel-kaggle.sh | bash
 ```
 
-O instalador instala QEMU/OVMF e ferramentas de download, clona o projeto e executa o preflight. Ele não declara o UmbrelOS iniciado: a inicialização da imagem oficial e o acesso web precisam ser testados na sessão Kaggle.
+O alvo Kaggle executa a interface e o backend nativamente. Não usa KVM. O instalador também tenta habilitar um runtime comunitário sem daemon (udocker + ucompose); ele só habilita a integração com a App Store quando os testes de imagem e Compose passam.
 
-## Segurança e limitações
+**Compatibilidade parcial:** udocker/ucompose não são substitutos completos do Docker Engine. Não oferecem redes isoladas, publicação de portas, build de imagens nem políticas de restart. Apenas apps que funcionam com imagens pré-construídas e rede compartilhada podem executar. Se o teste automático falhar, o painel permanece disponível, mas a instalação dos apps Docker fica desativada.
 
-- Não execute estes instaladores com `sudo` no Android.
+Após a instalação, abra o painel executando:
+
+```python
+%run /kaggle/working/umbrel-on-android/kaggle/open_umbrel.py
+```
+
+## Limitações gerais
+
+- Não execute os instaladores com `sudo` no Android.
 - Os scripts recusam sobrescrever pastas de destino existentes.
 - Kaggle é temporário; arquivos podem desaparecer quando a sessão termina.
-- O UmbrelOS oficial é um sistema operacional completo, não um pacote que se instala sobre o Termux. O alvo Mobile usa a implementação/VM do projeto; o alvo Kaggle prepara uma VM x86_64.
