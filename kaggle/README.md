@@ -25,7 +25,7 @@ O instalador agora tenta preparar automaticamente uma alternativa sem daemon:
 - **ucompose** traduz um subconjunto do Docker Compose para udocker. O código upstream fica fixado em um commit, é verificado pelo hash Git do arquivo e recebe uma pequena adaptação para o modo root do Kaggle.
 - A integração com a App Store só é ativada depois de um teste real de pull, execução de imagem, `compose config`, `up`, `ps` e `down`. Se o teste falhar, o painel e a API continuam funcionando e a instalação de apps Docker permanece bloqueada.
 
-**Não é Docker Engine e não executa todos os apps do Umbrel.** Os containers compartilham a rede do host: não há redes isoladas, DNS entre serviços nem publicação/isolamento de portas Docker. Também não há build de imagens, políticas de restart ou sidecars Tor. Apps com serviços múltiplos que dependem de nomes de serviço, redes próprias ou portas conflitantes podem falhar. O app precisa fornecer imagens pré-construídas e funcionar em rede compartilhada.
+**Não é Docker Engine e não executa todos os apps do Umbrel.** Os containers compartilham a rede do host: não há redes isoladas, DNS entre serviços nem publicação/isolamento de portas Docker. Também não há build de imagens, execução automática das políticas `restart`, monitoramento de `healthcheck` ou sidecars Tor. Essas opções podem ser ignoradas pelo ucompose. Apps com serviços múltiplos que dependem de nomes de serviço, redes próprias ou portas conflitantes podem falhar. O app precisa fornecer imagens pré-construídas e funcionar em rede compartilhada.
 
 ## Segurança
 
