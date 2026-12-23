@@ -1,37 +1,26 @@
-# Umbrel Kaggle
+# Umbrel Kaggle — execução nativa
 
-Umbrel Kaggle is a separate execution target for the Umbrel-on-Android project.
-The Kaggle runtime is intended to host the Umbrel services and app workloads;
-the phone is a browser-based remote console only.
+O instalador inicia a interface original do Umbrel e o backend Umbreld como processos nativos do Linux do Kaggle. Não inicia uma imagem UmbrelOS, não usa QEMU e não precisa de `/dev/kvm`.
 
-## Design goals
+## Instalação
 
-- Keep the existing Android/Termux implementation unchanged.
-- Run the backend and app workloads inside the Kaggle runtime.
-- Serve the Umbrel web interface from the Kaggle runtime and display it on the phone.
-- Detect Docker Engine, container privileges, KVM, and available resources before attempting installation.
-- Do not assume KVM or Docker-in-Docker is available. Kaggle runtimes are managed and temporary.
-
-## First-run check
-
-In a Kaggle notebook, run:
+Em uma célula do Kaggle Notebook:
 
 ```python
-!python /kaggle/working/umbrel-on-android/kaggle/umbrel_kaggle.py
+!curl -fsSL https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/feature/umbrel-kaggle/install-umbrel-kaggle.sh | bash
 ```
 
-Or run the script from a terminal after cloning this repository.
+O script instala Node.js 22 localmente, instala as dependências e inicia Umbreld API em `127.0.0.1:3001` e a interface Vite em `0.0.0.0:3000`. Os dados ficam em `/kaggle/working/umbrel-data`. Use o proxy de portas do Kaggle para abrir a porta 3000.
 
-The preflight reports whether Docker CLI/daemon and `/dev/kvm` are available. It does not modify the host, install privileged services, or claim that Docker is running.
+## Limitações
 
-## Planned stages
+O perfil Kaggle usa o modo de compatibilidade nativo do projeto e evita boot do UmbrelOS, systemd/D-Bus, reboot, alterações de rede e Docker. O ambiente desta sessão não expõe `/dev/kvm`, não tem daemon Docker e bloqueia criação de namespaces. Portanto, apps que exigem Docker Compose/OCI não executam só por instalar o Umbrel. As GPUs não substituem esses recursos.
 
-1. Runtime preflight and capability report.
-2. Kaggle-specific service launcher, only for capabilities the runtime actually provides.
-3. Umbrel backend integration and app catalog compatibility.
-4. Browser access from the phone through a temporary, explicitly scoped web tunnel.
-5. Persistence/export strategy for data that must survive Kaggle session shutdown.
+O notebook é temporário: sessões podem parar e apagar processos/dados locais. Exporte os dados antes de encerrar a sessão.
 
-## Important limitations
+## Diagnóstico
 
-Kaggle sessions are temporary and may stop or reset. A Kaggle notebook is not a permanent home-server host. Publicly exposing an unauthenticated Docker or Umbrel administration API is unsafe; remote access must be restricted even if the first prototype uses a simple access mechanism.
+```bash
+tail -100 /kaggle/working/.umbrel-kaggle/backend.log
+tail -100 /kaggle/working/.umbrel-kaggle/ui.log
+```
