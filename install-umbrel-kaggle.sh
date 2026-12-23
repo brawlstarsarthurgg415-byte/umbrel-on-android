@@ -20,3 +20,6 @@ else
 fi
 python3 "$DEST/kaggle/umbrel_kaggle.py"
 bash "$DEST/kaggle/start-umbrel-kaggle.sh"
+echo
+echo "Para abrir a interface, execute em uma célula Python:"
+echo "%run $DEST/kaggle/open_umbrel.py"
