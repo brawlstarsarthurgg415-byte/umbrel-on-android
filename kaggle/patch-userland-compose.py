@@ -210,12 +210,12 @@ fi""",
     script = require_replace(
         "Kaggle app gateway loopback",
         script,
-        """      mv -- "${app_gateway_config_temp_file}" "${app_gateway_config_file}" """.rstrip(),
+        """      mv "${app_gateway_config_temp_file}" "${app_gateway_config_file}" """.rstrip(),
         """      if [[ "${UMBREL_KAGGLE_NATIVE:-0}" == "1" ]]; then
         jq '.APP_HOST = "127.0.0.1"' "${app_gateway_config_temp_file}" > "${app_gateway_config_temp_file}.loopback"
         mv "${app_gateway_config_temp_file}.loopback" "${app_gateway_config_temp_file}"
       fi
-      mv "${app_gateway_config_temp_file}" "${app_gateway_config_file}" """.rstrip(),
+      mv -- "${app_gateway_config_temp_file}" "${app_gateway_config_file}" """.rstrip(),
     )
     script = require_replace(
         "Kaggle build flag removal",
