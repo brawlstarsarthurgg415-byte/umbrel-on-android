@@ -6,7 +6,10 @@
  */
 import process from 'node:process'
 
+export const isKaggleNative = process.env.UMBREL_KAGGLE_NATIVE === '1'
+
 export const isAndroidTermux =
+	isKaggleNative ||
 	process.env.UMBREL_ANDROID_TERMUX === '1' ||
 	(Boolean(process.env.PREFIX?.includes('com.termux')) && process.env.ANDROID_ROOT !== undefined)
 
@@ -24,7 +27,7 @@ export const androidTermuxCapabilities = Object.freeze({
 })
 
 export function logAndroidTermuxCapabilities(logger: {log: (...args: any[]) => void}) {
-	logger.log('Android/Termux compatibility mode enabled')
+	logger.log(isKaggleNative ? 'Kaggle native compatibility mode enabled' : 'Android/Termux compatibility mode enabled')
 	for (const [capability, available] of Object.entries(androidTermuxCapabilities)) {
 		logger.log(`  ${capability}: ${available ? 'available' : 'unavailable'}`)
 	}
