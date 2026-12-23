@@ -80,6 +80,7 @@ echo "Logs: $STATE/ui.log and $STATE/backend.log"
 if [[ -f "$STATE/userland-compose.ok" ]]; then
   echo "uDocker/ucompose: smoke tests passed; limited Compose mode enabled."
   echo "Only apps compatible with shared host networking and prebuilt images can run."
+  echo "Security: uDocker is not a strong sandbox; install only trusted app images."
 else
   echo "uDocker/ucompose: not available; Docker-based app installs remain disabled."
 fi
