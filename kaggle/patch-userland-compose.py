@@ -176,6 +176,35 @@ fi""",
   local -r umbrel_env_file="${UMBREL_ROOT}/.env"""
     )
     script = require_replace(
+        "Kaggle omit Docker network fragment",
+        script,
+        """  compose_files+=( "--file" "${common_compose_file}" )
+  compose_files+=( "--file" "${app_runtime_compose_file}" )""",
+        """  if [[ "${UMBREL_KAGGLE_NATIVE:-0}" == "1" ]]; then
+    # uDocker shares the host network, so do not pass the external Docker network.
+    compose_files+=( "--file" "${app_runtime_compose_file}" )
+  else
+    compose_files+=( "--file" "${common_compose_file}" )
+    compose_files+=( "--file" "${app_runtime_compose_file}" )
+  fi""",
+    )
+    script = require_replace(
+        "Kaggle disable Tor before app startup",
+        script,
+        """  # Source env.
+  source_app "${app}"
+
+  # Now apply templates""",
+        """  # Source env.
+  source_app "${app}"
+
+  if [[ "${UMBREL_KAGGLE_NATIVE:-0}" == "1" ]]; then
+    REMOTE_TOR_ACCESS=false
+  fi
+
+  # Now apply templates""",
+    )
+    script = require_replace(
         "Kaggle app gateway loopback",
         script,
         """      mv "${app_gateway_config_temp_file}" "${app_gateway_config_file}" """.rstrip(),
