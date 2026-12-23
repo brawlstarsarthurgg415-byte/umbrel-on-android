@@ -10,7 +10,15 @@ Em uma célula do Kaggle Notebook:
 !curl -fsSL https://raw.githubusercontent.com/brawlstarsarthurgg415-byte/umbrel-on-android/feature/umbrel-kaggle/install-umbrel-kaggle.sh | bash
 ```
 
-O script instala Node.js 22 localmente, instala as dependências e inicia Umbreld API em `127.0.0.1:3001` e a interface Vite em `0.0.0.0:3000`. Os dados ficam em `/kaggle/working/umbrel-data`. Use o proxy de portas do Kaggle para abrir a porta 3000.
+O script instala Node.js 22 localmente, instala as dependências e inicia Umbreld API em `127.0.0.1:3001` e a interface Vite em `0.0.0.0:3000`. Os dados ficam em `/kaggle/working/umbrel-data`.
+
+Depois da instalação, execute esta célula Python no mesmo Notebook para mostrar o link correto da sessão (sem copiar tokens ou montar URLs manualmente):
+
+```python
+%run /kaggle/working/umbrel-on-android/kaggle/open_umbrel.py
+```
+
+O link usa o proxy do próprio Jupyter/Kaggle para encaminhar a porta 3000. A verificação local também confirma que a interface, o backend e a rota tRPC passam pelo proxy.
 
 ## Limitações
 
