@@ -9,7 +9,7 @@ import fse from 'fs-extra'
 import stripAnsi from 'strip-ansi'
 
 import {performReset} from './factory-reset.ts'
-import {isAndroidTermux} from '../../platforms/android-termux.ts'
+import {isAndroidTermux, isKaggleNative} from '../../platforms/android-termux.ts'
 import {OWNER_USER_ID} from '../user/constants.ts'
 import type Umbreld from '../../index.ts'
 import {
@@ -144,7 +144,7 @@ export default router({
 	version: publicProcedure.query(async ({ctx}) => {
 		return {
 			version: ctx.umbreld.version,
-			name: isAndroidTermux ? 'Umbrel Mobile' : ctx.umbreld.versionName,
+			name: isKaggleNative ? 'Umbrel Kaggle' : isAndroidTermux ? 'Umbrel Mobile' : ctx.umbreld.versionName,
 			previousVersion: await ctx.umbreld.store.get('previousVersion'),
 		}
 	}),
