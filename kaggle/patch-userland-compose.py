@@ -163,7 +163,7 @@ fi""",
       >&2 echo "Kaggle userland mode requires a prebuilt image: field; image builds are unavailable."
       return 78
     fi
-    for unsupported_key in networks depends_on build restart healthcheck dns hostname tmpfs ulimits privileged devices network_mode cap_add cap_drop ipc pid sysctls security_opt secrets configs; do
+    for unsupported_key in networks depends_on build healthcheck deploy dns hostname tmpfs ulimits privileged devices network_mode cap_add cap_drop ipc pid sysctls security_opt secrets configs; do
       if yq -e ".services | del(.app_proxy) | to_entries[] | .value | has(\\"${unsupported_key}\\")" "${app_compose_file}" >/dev/null 2>&1; then
         >&2 echo "Kaggle userland mode does not support Compose service key: ${unsupported_key}."
         return 78
