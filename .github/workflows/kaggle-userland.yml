@@ -36,5 +36,6 @@ jobs:
         run: |
           bash -n packages/umbreld/source/modules/apps/legacy-compat/app-script
           python3 -m py_compile kaggle/patch-userland-compose.py
+          python3 kaggle/patch-userland-compose.py
           git diff --check
           git diff --stat
