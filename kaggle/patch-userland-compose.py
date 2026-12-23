@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-"""Enable the tested, restricted uDocker/ucompose path for Kaggle app workloads.
-
-This patch is applied only after setup-userland-compose.sh passes its container
-and Compose smoke tests. It never changes normal Linux or Android/Termux mode.
-"""
+"""Enable restricted uDocker/ucompose routing only after live smoke tests pass."""
 from __future__ import annotations
 
 import sys
+import stat
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def require_replace(label: str, source: str, old: str, new: str, expected: int = 1) -> str:
     found = source.count(old)
+    if found == 0 and source.count(new) == expected:
+        return source  # Idempotent: an earlier startup already applied this patch.
     if found != expected:
         raise RuntimeError(f"{label}: expected {expected} matching block(s), found {found}")
     return source.replace(old, new)
@@ -171,12 +170,19 @@ fi""",
     )
     files[script_path] = script
 
-    # Validate every replacement before writing anything, then replace atomically.
-    for path, content in files.items():
-        temporary = path.with_suffix(path.suffix + ".kaggle-tmp")
-        temporary.write_text(content)
-        temporary.replace(path)
-        print(f"patched: {path.relative_to(ROOT)}")
+    staged: list[tuple[Path, Path]] = []
+    try:
+        for path, value in files.items():
+            temporary = path.with_name(path.name + ".kaggle-tmp")
+            temporary.write_text(value)
+            temporary.chmod(stat.S_IMODE(path.stat().st_mode))
+            staged.append((path, temporary))
+        for path, temporary in staged:
+            temporary.replace(path)
+            print(f"patched: {path.relative_to(ROOT)}")
+    finally:
+        for _, temporary in staged:
+            temporary.unlink(missing_ok=True)
 
     return 0
 
