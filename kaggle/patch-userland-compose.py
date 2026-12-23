@@ -140,6 +140,41 @@ fi""",
   # Define support compose files""",
     )
     script = require_replace(
+        "Kaggle Compose compatibility gate",
+        """  local app_runtime_compose_file="${app_compose_file}"
+
+  local -r umbrel_env_file="${UMBREL_ROOT}/.env"""
+        """  local app_runtime_compose_file="${app_compose_file}"
+
+  # The userland runtime has one shared host network; fail early instead of
+  # pretending that multi-service Compose networking, privileged features, or
+  # Docker-only lifecycle controls are available.
+  if [[ "${UMBREL_KAGGLE_NATIVE:-0}" == "1" && "${command}" != "images" ]]; then
+    local kaggle_service_count
+    kaggle_service_count="$(yq '.services | del(.app_proxy) | length' "${app_compose_file}")"
+    if [[ "${kaggle_service_count}" != "1" ]]; then
+      >&2 echo "Kaggle userland mode supports one non-app_proxy service per app; found ${kaggle_service_count}."
+      return 78
+    fi
+    if ! yq -e '(.services | del(.app_proxy) | to_entries[0].value.image) != null' "${app_compose_file}" >/dev/null 2>&1; then
+      >&2 echo "Kaggle userland mode requires a prebuilt image: field; image builds are unavailable."
+      return 78
+    fi
+    for unsupported_key in networks depends_on build restart healthcheck dns hostname tmpfs ulimits privileged devices network_mode cap_add cap_drop ipc pid sysctls security_opt secrets configs; do
+      if yq -e ".services | del(.app_proxy) | to_entries[] | .value | has(\"${unsupported_key}\")" "${app_compose_file}" >/dev/null 2>&1; then
+        >&2 echo "Kaggle userland mode does not support Compose service key: ${unsupported_key}."
+        return 78
+      fi
+    done
+    if yq -e 'has("networks")' "${app_compose_file}" >/dev/null 2>&1; then
+      >&2 echo "Kaggle userland mode does not support custom Compose networks."
+      return 78
+    fi
+  fi
+
+  local -r umbrel_env_file="${UMBREL_ROOT}/.env"""
+    )
+    script = require_replace(
         "Kaggle app gateway loopback",
         script,
         """      mv "${app_gateway_config_temp_file}" "${app_gateway_config_file}" """.rstrip(),
