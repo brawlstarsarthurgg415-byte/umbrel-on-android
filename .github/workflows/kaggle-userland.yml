@@ -1,0 +1,40 @@
+name: Kaggle userland runtime
+
+on:
+  push:
+    paths:
+      - "kaggle/setup-userland-compose.sh"
+      - "kaggle/patch-userland-compose.py"
+      - "kaggle/start-umbrel-kaggle.sh"
+      - "packages/umbreld/source/modules/apps/apps.ts"
+      - "packages/umbreld/source/modules/apps/app.ts"
+      - "packages/umbreld/source/modules/apps/legacy-compat/app-script"
+      - ".github/workflows/kaggle-userland.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  userland-compose-smoke:
+    name: udocker + ucompose smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install and test the no-daemon runtime
+        env:
+          UMBREL_ROOT: ${{ github.workspace }}
+          UMBREL_KAGGLE_STATE_DIR: /tmp/umbrel-kaggle-state
+        run: |
+          sudo -E env UMBREL_ROOT="$UMBREL_ROOT" UMBREL_KAGGLE_STATE_DIR="$UMBREL_KAGGLE_STATE_DIR" \
+            bash kaggle/setup-userland-compose.sh
+          test -f "$UMBREL_KAGGLE_STATE_DIR/userland-compose.ok"
+
+      - name: Check patched app runner and Python patcher
+        run: |
+          bash -n packages/umbreld/source/modules/apps/legacy-compat/app-script
+          python3 -m py_compile kaggle/patch-userland-compose.py
+          git diff --check
+          git diff --stat
